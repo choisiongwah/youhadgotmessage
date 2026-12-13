@@ -31,8 +31,8 @@ export class PlayerScene extends Phaser.Scene {
     this.interactionOverlay=this.add.rectangle(width/2,height/2,width,height,0x101827,this.interactionStates['day-night']==='night'?0.34:0).setOrigin(0.5).setDepth(90);
     // Interaction hotspots remain invisible in normal play; only the artwork is shown.
     this.cameras.main.setBounds(0,0,width,height);
-    this.cameras.main.setZoom(Math.min(this.scale.width/width,this.scale.height/height));
-    this.cameras.main.centerOn(width/2,height/2);
+    this.resetView();
+    this.scale.on('resize', () => this.resetView());
     this.input.on('pointerdown',p=>this.handlePointerDown(p));
     this.input.on('pointermove',p=>this.handlePointerMove(p));
     this.input.on('pointerup',p=>this.handlePointerUp(p));
@@ -170,7 +170,13 @@ export class PlayerScene extends Phaser.Scene {
     }
   }
   zoomBy(f){this.cameras.main.setZoom(Phaser.Math.Clamp(this.cameras.main.zoom*f,.55,2.4));}
-  resetView(){const {width,height}=this.page.scene;this.cameras.main.setZoom(Math.min(this.scale.width/width,this.scale.height/height));this.cameras.main.centerOn(width/2,height/2);}
+  resetView(){
+    const {width,height}=this.page.scene;
+    // Cover the wide player viewport with the portrait illustration; drag to explore the cropped vertical area.
+    const zoom=Math.max(this.scale.width/width,this.scale.height/height);
+    this.cameras.main.setZoom(zoom);
+    this.cameras.main.centerOn(width/2,height/2);
+  }
   highlightTarget(id){const target=this.page.targets.find(t=>t.id===id);if(!target)return;const a=target.hitArea,{x,y}=hitAreaCenter(a);const ring=this.add.circle(x,y,56,0xf0c66e,.22).setDepth(110);this.tweens.add({targets:ring,alpha:0,scale:1.6,duration:900,onComplete:()=>ring.destroy()});}
 }
 function drawDebugArea(g,area){
