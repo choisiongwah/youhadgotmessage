@@ -10,7 +10,7 @@ export const demoGame = {
       { id: 'cup', name: 'Green cup', required: true, hitArea: { type: 'ellipse', x: 493, y: 825, radiusX: 43, radiusY: 38 } },
       { id: 'star', name: 'Tiny star', required: true, hitArea: { type: 'polygon', points: [{ x: 160, y: 205 }, { x: 174, y: 235 }, { x: 207, y: 240 }, { x: 183, y: 263 }, { x: 190, y: 296 }, { x: 160, y: 280 }, { x: 131, y: 296 }, { x: 138, y: 263 }, { x: 113, y: 240 }, { x: 146, y: 235 }] } },
     ],
-    deviceGestures: { enabled: false, cooldownMs: 1200, thresholds: { shake: 17, tiltDegrees: 32, flipDegrees: 150, rotateDegrees: 82 }, mappings: {} },
+    deviceGestures: { enabled: true, cooldownMs: 1200, thresholds: { shake: 17, tiltDegrees: 32, flipDegrees: 150, rotateDegrees: 82 }, mappings: { shake: { type: 'hint', targetId: 'apple' }, tilt_left: { type: 'hint', targetId: 'umbrella' } } },
     completion: { heading: 'Wonderful searching!', message: 'You found every hidden object in the room.', buttonLabel: 'Next', action: { type: 'complete_game' } },
   },
 };
