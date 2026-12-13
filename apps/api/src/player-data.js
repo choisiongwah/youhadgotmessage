@@ -32,6 +32,7 @@ export function createPlayerDataRepository(db) {
   const getPages = db.prepare('SELECT page_json FROM game_pages WHERE game_id = ? ORDER BY display_order');
   const getSession = db.prepare('SELECT id, game_id, current_page_id, created_at, updated_at FROM player_sessions WHERE id = ?');
   const getProgress = db.prepare('SELECT page_id, found_target_ids, completed_at FROM page_progress WHERE session_id = ?');
+  const getPageProgress = db.prepare('SELECT page_id, found_target_ids, completed_at FROM page_progress WHERE session_id = ? AND page_id = ?');
   const createSession = db.prepare('INSERT INTO player_sessions (id, game_id, current_page_id) VALUES (?, ?, ?)');
   const upsertProgress = db.prepare(`INSERT INTO page_progress (session_id, page_id, found_target_ids, completed_at, updated_at)
     VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
@@ -83,7 +84,7 @@ export function createPlayerDataRepository(db) {
       const pageRow = db.prepare('SELECT page_json FROM game_pages WHERE id = ? AND game_id = ?').get(session.current_page_id, session.game_id);
       if (!pageRow) return { error: 'page_not_found' };
       const page = JSON.parse(pageRow.page_json);
-      const progress = getProgress.get(sessionId, session.current_page_id);
+      const progress = getPageProgress.get(sessionId, session.current_page_id);
       if (!progress?.completed_at) return { error: 'page_incomplete' };
       const action = page.completion?.action ?? { type: 'complete_game' };
       if (action.type === 'complete_game') return { completed: true, session: this.getSession(sessionId) };
