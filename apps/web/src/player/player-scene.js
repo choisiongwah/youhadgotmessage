@@ -158,10 +158,10 @@ export class PlayerScene extends Phaser.Scene {
       }
     }
   }
-  drawFoundMarkers(){if(!this.foundGraphics)return;this.foundGraphics.clear();for(const target of this.page.targets){if(!this.foundIds.has(target.id))continue;const a=target.hitArea,x=a.type==='polygon'?a.points.reduce((s,p)=>s+p.x,0)/a.points.length:a.x,y=a.type==='polygon'?a.points.reduce((s,p)=>s+p.y,0)/a.points.length:a.y;this.foundGraphics.lineStyle(5,0x2f8064,.9).strokeCircle(x,y,36);}}
+  drawFoundMarkers(){if(!this.foundGraphics)return;this.foundGraphics.clear();for(const target of this.page.targets){if(!this.foundIds.has(target.id))continue;const a=target.hitArea,x=hitAreaCenter(a).x,y=hitAreaCenter(a).y;this.foundGraphics.lineStyle(5,0x2f8064,.9).strokeCircle(x,y,36);}}
   zoomBy(f){this.cameras.main.setZoom(Phaser.Math.Clamp(this.cameras.main.zoom*f,.55,2.4));}
   resetView(){const {width,height}=this.page.scene;this.cameras.main.setZoom(Math.min(this.scale.width/width,this.scale.height/height));this.cameras.main.centerOn(width/2,height/2);}
-  highlightTarget(id){const target=this.page.targets.find(t=>t.id===id);if(!target)return;const a=target.hitArea,x=a.type==='polygon'?a.points.reduce((s,p)=>s+p.x,0)/a.points.length:a.x,y=a.type==='polygon'?a.points.reduce((s,p)=>s+p.y,0)/a.points.length:a.y;const ring=this.add.circle(x,y,56,0xf0c66e,.22).setDepth(110);this.tweens.add({targets:ring,alpha:0,scale:1.6,duration:900,onComplete:()=>ring.destroy()});}
+  highlightTarget(id){const target=this.page.targets.find(t=>t.id===id);if(!target)return;const a=target.hitArea,{x,y}=hitAreaCenter(a);const ring=this.add.circle(x,y,56,0xf0c66e,.22).setDepth(110);this.tweens.add({targets:ring,alpha:0,scale:1.6,duration:900,onComplete:()=>ring.destroy()});}
 }
 function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
 
@@ -174,4 +174,14 @@ function hitAreaSize(area){
     return Math.abs(sum/2);
   }
   return Number.POSITIVE_INFINITY;
+}
+
+function hitAreaCenter(area){
+  if(area.type==='rectangle')return {x:area.x+area.width/2,y:area.y+area.height/2};
+  if(area.type==='ellipse')return {x:area.x,y:area.y};
+  if(area.type==='polygon'){
+    const points=area.points??[];
+    return {x:points.reduce((sum,p)=>sum+p.x,0)/points.length,y:points.reduce((sum,p)=>sum+p.y,0)/points.length};
+  }
+  return {x:0,y:0};
 }
