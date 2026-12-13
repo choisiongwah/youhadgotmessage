@@ -345,10 +345,7 @@ const demoPage = {
 
 export function seedDemoGame(db) {
   const exists = db.prepare('SELECT 1 FROM games WHERE id = ?').get('demo-hidden-room');
-  if (exists) {
-    db.prepare('UPDATE game_pages SET page_json = ? WHERE id = ? AND game_id = ?').run(JSON.stringify(demoPage), demoPage.id, 'demo-hidden-room');
-    return;
-  }
+  if (exists) return; // Preserve changes made through Studio across API restarts.
   const seed = db.transaction(() => {
     db.prepare('INSERT INTO games (id, title, start_page_id, published_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)')
       .run('demo-hidden-room', 'The Cosy Room', demoPage.id);
