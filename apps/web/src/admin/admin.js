@@ -126,7 +126,7 @@ function startCanvas(){
 function refreshTargets(){
   const list=root.querySelector('#target-items');if(!list)return;
   list.innerHTML=currentPage().targets.map(t=>`<button class="target-row ${t.id===state.selectedId?'selected':''}" data-id="${escapeHtml(t.id)}"><span class="target-number">⌖</span><span>${escapeHtml(t.name)}</span><span class="target-type">${t.interaction?.kind??t.hitArea.type}</span></button>`).join('')||'<p class="admin-empty">No hidden objects yet. Draw a hit area on the image.</p>';
-  list.querySelectorAll('[data-id]').forEach(b=>b.addEventListener('click',()=>selectTarget(b.dataset.id)));
+  list.querySelectorAll('[data-id]').forEach(b=>b.addEventListener('click',()=>selectTarget(b.dataset.id,true)));
   const target=currentPage().targets.find(t=>t.id===state.selectedId),panel=root.querySelector('#target-properties');
   if(!target){panel.innerHTML='';return;}
   target.interaction ??= null;
@@ -176,7 +176,7 @@ function refreshTargets(){
   panel.querySelector('#delete-target').addEventListener('click',()=>{snapshot();currentPage().targets=currentPage().targets.filter(t=>t.id!==target.id);state.selectedId=null;refreshTargets();state.scene?.renderAreas();});
   state.scene?.renderAreas();
 }
-function selectTarget(id){state.selectedId=id;refreshTargets();if(id)state.scene?.focusTarget(id);else state.scene?.renderAreas();}
+function selectTarget(id,focus=false){state.selectedId=id;refreshTargets();if(id&&focus)state.scene?.focusTarget(id);else state.scene?.renderAreas();}
 async function uploadBackground(event){
   const file=event.target.files[0];if(!file)return;
   if(file.size>6*1024*1024){alert('Image must be 6 MB or smaller.');return;}
