@@ -12,7 +12,8 @@ export class PlayerScene extends Phaser.Scene {
   preload() {
     const layers = [...(this.page.scene.layers ?? [])].sort((a,b) => (a.depth ?? 0) - (b.depth ?? 0));
     if (layers.length) layers.forEach((layer,i) => { if (layer.asset) { if(layer.animation)this.load.spritesheet('layer-'+i,layer.asset,{frameWidth:layer.animation.frameWidth,frameHeight:layer.animation.frameHeight});else this.load.image('layer-'+i, layer.asset); } });
-    else if (this.page.scene.asset) this.load.image('page-scene', this.page.scene.asset);\n    this.page.targets.forEach(t=>{if(t.interaction?.sound)this.load.audio('sound-'+t.id,t.interaction.sound);});
+    else if (this.page.scene.asset) this.load.image('page-scene', this.page.scene.asset);
+    this.page.targets.forEach(t=>{if(t.interaction?.sound)this.load.audio('sound-'+t.id,t.interaction.sound);});
   }
   create() {
     const { width, height } = this.page.scene;
@@ -20,7 +21,8 @@ export class PlayerScene extends Phaser.Scene {
     if (layers.length) layers.forEach((layer,i) => {
       if (!layer.asset || !this.textures.exists('layer-'+i)) return;
       const image = layer.animation ? this.add.sprite(layer.x ?? 0,layer.y ?? 0,'layer-'+i,0).setOrigin(0).setDepth(layer.depth ?? i) : this.add.image(layer.x ?? 0, layer.y ?? 0, 'layer-'+i).setOrigin(0).setDepth(layer.depth ?? i);
-      image.setScale(layer.scaleX ?? 1, layer.scaleY ?? 1).setRotation(layer.rotation ?? 0).setVisible(layer.visible !== false);\n      if(layer.animation){const key='scene-layer-animation-'+i;if(!this.anims.exists(key))this.anims.create({key,frames:this.anims.generateFrameNumbers('layer-'+i),frameRate:layer.animation.frameRate??8,repeat:layer.animation.repeat??-1});image.play(key);}
+      image.setScale(layer.scaleX ?? 1, layer.scaleY ?? 1).setRotation(layer.rotation ?? 0).setVisible(layer.visible !== false);
+      if(layer.animation){const key='scene-layer-animation-'+i;if(!this.anims.exists(key))this.anims.create({key,frames:this.anims.generateFrameNumbers('layer-'+i),frameRate:layer.animation.frameRate??8,repeat:layer.animation.repeat??-1});image.play(key);}
       this.objects.set(layer.id, image);
     });
     else if (this.textures.exists('page-scene')) this.add.image(0,0,'page-scene').setOrigin(0).setDisplaySize(width,height);
@@ -55,7 +57,8 @@ export class PlayerScene extends Phaser.Scene {
     this.onMiss?.();return false;
   }
   runInteraction(target){
-    const def=target.interaction;\n    if(def.sound&&this.cache.audio.exists('sound-'+target.id))this.sound.play('sound-'+target.id);
+    const def=target.interaction;
+    if(def.sound&&this.cache.audio.exists('sound-'+target.id))this.sound.play('sound-'+target.id);
     const result=applyInteraction(def,this.interactionStates[def.id],{states:this.interactionStates,foundObjectIds:[...this.foundIds]});
     if(!result.ok){this.onInteraction?.({type:'blocked',target,message:def.blockedMessage??'You cannot use this yet.'},this);return;}
     if(result.state!==undefined)this.interactionStates[def.id]=result.state;
