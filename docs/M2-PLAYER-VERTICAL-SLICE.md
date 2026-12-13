@@ -39,4 +39,4 @@ deviceGestures: {
 }
 ~~~
 
-The current player supports a hint mapping that briefly highlights a configured target. Gesture thresholds are unit tested with simulated sensor readings. Real-device sensor behavior still requires manual Android/iOS validation.
+The bundled demo enables two opt-in mappings: shake briefly highlights the apple, and tilt-left highlights the umbrella. The player displays an Enable motion controls button; no sensor permission or event listener is requested until the player taps it. The current player supports hint mappings that briefly highlight configured targets. Gesture thresholds are unit tested with simulated sensor readings. Real-device sensor behavior still requires manual Android/iOS validation.
