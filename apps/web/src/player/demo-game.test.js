@@ -65,3 +65,16 @@ test('every required demo target has a supported hit area', () => {
   assert.equal(required.length, 7);
   for (const item of required) assert.ok(['rectangle', 'ellipse', 'polygon'].includes(item.hitArea?.type), item.id);
 });
+
+test('day/night control toggles between day and night states', () => {
+  const control = target('day-night').interaction;
+  const states = createInteractionState([control]);
+  assert.equal(states['day-night'], 'day');
+  const night = applyInteraction(control, states['day-night'], { states, foundObjectIds: [] });
+  assert.equal(night.ok, true);
+  assert.equal(night.state, 'night');
+  states['day-night'] = night.state;
+  const day = applyInteraction(control, states['day-night'], { states, foundObjectIds: [] });
+  assert.equal(day.ok, true);
+  assert.equal(day.state, 'day');
+});
