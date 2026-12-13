@@ -18,6 +18,7 @@
  <ellipse cx="470" cy="1115" rx="320" ry="115" fill="#e6cda6" stroke="#b68c67" stroke-width="12"/><path d="M250 1095q220-70 440 0" fill="none" stroke="#c59a75" stroke-width="9" stroke-dasharray="16 18"/>
  <rect x="390" y="790" width="190" height="42" rx="18" fill="#916b4e"/><path d="M420 832v100M550 832v100" stroke="#79563e" stroke-width="15"/>
  <path d="M450 755h82v67h-82z" fill="#739b78" stroke="#4e775d" stroke-width="8"/><path d="M450 770q-28-38-45-8 14 37 45 34M490 756q5-42 38-28 5 32-38 47" fill="#5f906b"/>
+ <path d="M450 755h82v67h-82z" fill="#739b78" stroke="#4e775d" stroke-width="8"/><path d="M450 770q-28-38-45-8 14 37 45 34M490 756q5-42 38-28 5 32-38 47" fill="#5f906b"/>
  <path d="M750 880q-8-125 35-175M780 880q0-150 65-180M750 880q-55-120-90-112" stroke="#628566" stroke-width="17" fill="none" stroke-linecap="round"/>
  <path d="M700 870h160l-20 105H720Z" fill="#c77e5e" stroke="#986047" stroke-width="10"/>
  <rect x="90" y="900" width="145" height="180" rx="10" fill="#806049"/><path d="M110 930h105v125H110z" fill="#d8b77e"/><path d="M126 955h74M126 978h74M126 1001h74" stroke="#9c7954" stroke-width="8"/>
