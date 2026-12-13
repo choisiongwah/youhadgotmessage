@@ -40,7 +40,7 @@ export class EditorScene extends Phaser.Scene {
       if(handle){this.drag={kind:'target',mode:'resize',handle,start:point,current:point,targetId:selected.id,original:structuredClone(selected.hitArea)};return;}
       if(hit(selected.hitArea,point)){this.drag={kind:'target',mode:'move',start:point,current:point,targetId:selected.id,original:structuredClone(selected.hitArea)};return;}
     }
-    const target=[...this.draft.pages[0].targets].reverse().find(t=>hit(t.hitArea,point));
+    const target=this.draft.pages[0].targets.filter(t=>hit(t.hitArea,point)).sort((a,b)=>distanceToAreaCenter(a.hitArea,point)-distanceToAreaCenter(b.hitArea,point))[0];
     if(target){this.onSelect(target.id);this.drag={kind:'target',mode:'move',start:point,current:point,targetId:target.id,original:structuredClone(target.hitArea)};return;}
     const layers=this.draft.pages[0].scene.layers??[];
     const selectedLayer=layers.find(l=>l.id===this.getSelectedLayerId());
@@ -122,6 +122,7 @@ export class EditorScene extends Phaser.Scene {
     if(this.vertices.length){g.lineStyle(2,0xffb44a,1);g.beginPath();g.moveTo(this.vertices[0].x,this.vertices[0].y);for(const p of this.vertices.slice(1))g.lineTo(p.x,p.y);g.strokePath();for(const p of this.vertices)drawHandle(g,p.x,p.y,0xffb44a);}
   }
 }
+function distanceToAreaCenter(a,p){const b=areaBounds(a);return Math.hypot((b.left+b.right)/2-p.x,(b.top+b.bottom)/2-p.y);}
 function areaBounds(a){if(a.type==='rectangle')return{left:a.x,top:a.y,right:a.x+a.width,bottom:a.y+a.height};if(a.type==='ellipse')return{left:a.x-a.radiusX,top:a.y-a.radiusY,right:a.x+a.radiusX,bottom:a.y+a.radiusY};const xs=a.points.map(p=>p.x),ys=a.points.map(p=>p.y);return{left:Math.min(...xs),top:Math.min(...ys),right:Math.max(...xs),bottom:Math.max(...ys)};}
 function hit(a,p){if(a.type==='rectangle')return p.x>=a.x&&p.x<=a.x+a.width&&p.y>=a.y&&p.y<=a.y+a.height;if(a.type==='ellipse')return((p.x-a.x)/a.radiusX)**2+((p.y-a.y)/a.radiusY)**2<=1;let inside=false;for(let i=0,j=a.points.length-1;i<a.points.length;j=i++){const x=a.points[i],y=a.points[j];if((x.y>p.y)!==(y.y>p.y)&&p.x<(y.x-x.x)*(p.y-x.y)/(y.y-x.y)+x.x)inside=!inside;}return inside;}
 function moveArea(a,dx,dy){return a.type==='polygon'?{...a,points:a.points.map(p=>({x:p.x+dx,y:p.y+dy}))}:{...a,x:a.x+dx,y:a.y+dy};}
