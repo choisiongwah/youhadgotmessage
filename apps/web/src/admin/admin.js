@@ -4,7 +4,7 @@ import { adminRequest } from './admin-api.js';
 import { EditorScene } from './editor-scene.js';
 
 const root = document.querySelector('#app');
-const state = { draft: null, pageIndex: 0, selectedId: null, tool: 'select', history: [], future: [], game: null, scene: null, dirty: false };
+const state = { draft: null, pageIndex: 0, selectedId: null, selectedLayerId: null, tool: 'select', history: [], future: [], game: null, scene: null, dirty: false };
 const currentPage = () => state.draft.pages[state.pageIndex];
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -126,7 +126,20 @@ async function uploadLayer(event){
   try{const result=await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type,originalName:file.name})});snapshot();const page=currentPage();page.scene.layers??=[];page.scene.layers.push({id:'layer-'+crypto.randomUUID(),name:file.name.replace(/\.[^.]+$/,''),asset:result.asset,x:0,y:0,depth:page.scene.layers.length+1,scaleX:1,scaleY:1,rotation:0,visible:true});refreshLayers();startCanvas();}
   catch(error){alert(error.message);}
 }
-function refreshLayers(){const list=root.querySelector('#layer-list');if(!list)return;const layers=currentPage().scene.layers??[];list.innerHTML=layers.map((layer,index)=>'<div class="target-row"><span class="target-number">▧</span><span>'+escapeHtml(layer.name)+'</span><button data-up="'+index+'">↑</button><button data-down="'+index+'">↓</button></div>').join('');list.querySelectorAll('[data-up]').forEach(b=>b.addEventListener('click',()=>moveLayer(Number(b.dataset.up),-1)));list.querySelectorAll('[data-down]').forEach(b=>b.addEventListener('click',()=>moveLayer(Number(b.dataset.down),1)));}
+function refreshLayers(){
+  const list=root.querySelector('#layer-list');if(!list)return;
+  const layers=currentPage().scene.layers??[];
+  list.innerHTML=layers.map((layer,index)=>'<button class="target-row '+(layer.id===state.selectedLayerId?'selected':'')+'" data-layer="'+index+'"><span class="target-number">▧</span><span>'+escapeHtml(layer.name)+'</span></button>').join('');
+  list.querySelectorAll('[data-layer]').forEach(b=>b.addEventListener('click',()=>{state.selectedLayerId=layers[Number(b.dataset.layer)].id;refreshLayers();}));
+  const selected=layers.find(layer=>layer.id===state.selectedLayerId);
+  if(!selected){list.insertAdjacentHTML('beforeend','<p class="admin-hint">Select a layer to edit its position and scale.</p>');return;}
+  list.insertAdjacentHTML('beforeend','<div class="target-properties"><p class="admin-kicker">LAYER TRANSFORM</p><label>X<input id="layer-x" type="number" value="'+selected.x+'"></label><label>Y<input id="layer-y" type="number" value="'+selected.y+'"></label><label>Scale X<input id="layer-sx" type="number" step="0.1" value="'+selected.scaleX+'"></label><label>Scale Y<input id="layer-sy" type="number" step="0.1" value="'+selected.scaleY+'"></label><label>Rotation (degrees)<input id="layer-rotation" type="number" value="'+(selected.rotation*180/Math.PI)+'"></label><label class="check-label"><input id="layer-visible" type="checkbox" '+(selected.visible?'checked':'')+'> Visible</label><div class="section-row"><button id="layer-up" class="admin-quiet">Move forward ↑</button><button id="layer-down" class="admin-quiet">Move backward ↓</button></div></div>');
+  const bind=(id,key,convert=value=>Number(value))=>list.querySelector('#'+id).addEventListener('change',e=>{snapshot();selected[key]=convert(e.target.value);startCanvas();});
+  bind('layer-x','x');bind('layer-y','y');bind('layer-sx','scaleX');bind('layer-sy','scaleY');bind('layer-rotation','rotation',value=>Number(value)*Math.PI/180);
+  list.querySelector('#layer-visible').addEventListener('change',e=>{snapshot();selected.visible=e.target.checked;startCanvas();});
+  list.querySelector('#layer-up').addEventListener('click',()=>moveLayer(layers.indexOf(selected),1));
+  list.querySelector('#layer-down').addEventListener('click',()=>moveLayer(layers.indexOf(selected),-1));
+}
 function moveLayer(index,delta){const layers=currentPage().scene.layers??[];const next=index+delta;if(next<0||next>=layers.length)return;snapshot();[layers[index],layers[next]]=[layers[next],layers[index]];layers.forEach((layer,i)=>layer.depth=i+1);refreshLayers();startCanvas();}
 async function saveDraft(){
   try{await adminRequest('/api/admin/draft',{method:'PUT',body:JSON.stringify(state.draft)});state.dirty=false;updateSaveState();root.querySelector('#save-state').textContent='Saved just now';}
