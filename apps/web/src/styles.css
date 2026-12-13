@@ -76,3 +76,7 @@ button { font: inherit; }
 .target-chip{gap:8px;padding:5px 10px 5px 5px}
 .target-thumb{display:block;width:44px;height:44px;flex:0 0 44px;border-radius:10px;border:1px solid #e1d5c3;background-color:#eee3d0;background-repeat:no-repeat;background-size:cover}
 .target-chip.found .target-thumb{filter:saturate(.65);opacity:.72}
+
+.preview-debug-bar{display:flex;justify-content:flex-end;margin:8px 0;color:#756b5b;font-size:.75rem}
+.preview-debug-bar label{display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #d8cbb8;border-radius:9px;background:#fffaf2}
+.preview-debug-bar input{accent-color:#9b684e}
