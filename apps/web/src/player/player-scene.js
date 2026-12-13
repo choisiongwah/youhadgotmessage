@@ -83,19 +83,19 @@ export class PlayerScene extends Phaser.Scene {
   interactionLabel(target){const def=target.interaction;const state=this.interactionStates[def.id]??def.initialState??'';return target.name+' · '+String(state).toUpperCase();}
   createInteractiveArtwork(){
     // Two hinged cupboard doors cover the cabinet in the background.
-    this.cupboardLeft=this.add.container(600,170).setDepth(42);
+    this.cupboardLeft=this.add.container(600,475).setDepth(42);
     const left=this.add.graphics();
-    left.fillStyle(0x986b4d,1);left.fillRoundedRect(0,0,125,480,12);
-    left.lineStyle(9,0x704b36,1);left.strokeRoundedRect(0,0,125,480,12);
-    left.lineStyle(5,0xd0aa79,0.8);left.strokeRect(13,14,99,450);
-    left.fillStyle(0xe2c18a,1);left.fillCircle(104,240,7);
+    left.fillStyle(0x986b4d,1);left.fillRoundedRect(0,0,125,175,12);
+    left.lineStyle(9,0x704b36,1);left.strokeRoundedRect(0,0,125,175,12);
+    left.lineStyle(5,0xd0aa79,0.8);left.strokeRect(13,14,99,145);
+    left.fillStyle(0xe2c18a,1);left.fillCircle(104,88,7);
     this.cupboardLeft.add(left);
-    this.cupboardRight=this.add.container(850,170).setDepth(42);
+    this.cupboardRight=this.add.container(850,475).setDepth(42);
     const right=this.add.graphics();
-    right.fillStyle(0x986b4d,1);right.fillRoundedRect(-125,0,125,480,12);
-    right.lineStyle(9,0x704b36,1);right.strokeRoundedRect(-125,0,125,480,12);
-    right.lineStyle(5,0xd0aa79,0.8);right.strokeRect(-112,14,99,450);
-    right.fillStyle(0xe2c18a,1);right.fillCircle(-104,240,7);
+    right.fillStyle(0x986b4d,1);right.fillRoundedRect(-125,0,125,175,12);
+    right.lineStyle(9,0x704b36,1);right.strokeRoundedRect(-125,0,125,175,12);
+    right.lineStyle(5,0xd0aa79,0.8);right.strokeRect(-112,14,99,145);
+    right.fillStyle(0xe2c18a,1);right.fillCircle(-104,88,7);
     this.cupboardRight.add(right);
 
     // Brass key is a real scene object, revealed only when the cupboard opens.
