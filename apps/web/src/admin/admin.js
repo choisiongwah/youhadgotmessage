@@ -194,7 +194,7 @@ async function uploadLayer(event){
     const data=await readFileAsBase64(file),folder=state.assetFolder;
     const result=await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type,originalName:file.name,...assetUploadContext(folder,{animation})})});
     const asset={id:result.id,url:result.asset,mimeType:file.type,originalName:file.name,gameId:result.gameId,pageId:result.pageId,folder:result.folder,metadata:result.metadata};
-    state.assets.unshift(asset);await placeAsset(asset);
+    state.assets.unshift(asset);refreshAssetLibrary();await placeAsset(asset);
   }catch(error){alert(error.message);}finally{URL.revokeObjectURL(previewUrl);event.target.value='';}
 }
 
