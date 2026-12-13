@@ -8,7 +8,7 @@ export function renderPlayerShell(root, game, options = {}) {
       </header>
       <section class="intro"><p class="eyebrow">Look closely</p><h2>Find the little things</h2><p>Find all ${game.page.targets.filter((target) => target.required !== false).length} hidden objects on this page.</p></section>
       <section class="target-panel" aria-label="Objects to find">
-        <div class="target-heading"><strong>Find these</strong><span id="progress-label">0 of 5 found</span></div>
+        <div class="target-heading"><strong>Find these</strong><span id="progress-label">0 of ${game.page.targets.filter((target) => target.required !== false).length} found</span></div>
         <div id="target-list" class="target-list"></div>
       </section>
       <section class="scene-section" aria-label="Hidden object scene">

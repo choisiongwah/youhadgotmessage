@@ -52,7 +52,7 @@ export function createApp({ config, db }) {
     response.json(editor.saveDraft(request.body));
   });
   app.get('/api/admin/assets', adminAuth.requireAdmin, (_request, response) => {
-    const assets = db.prepare('SELECT id, original_name AS originalName, mime_type AS mimeType, byte_size AS size, sha256, '/uploads/' || storage_name AS url, created_at AS createdAt FROM assets ORDER BY created_at DESC').all();
+    const assets = db.prepare("SELECT id, original_name AS originalName, mime_type AS mimeType, byte_size AS size, sha256, '/uploads/' || storage_name AS url, created_at AS createdAt FROM assets ORDER BY created_at DESC").all();
     response.json({ assets });
   });
   app.post('/api/admin/assets', requireSameOrigin, adminAuth.requireAdmin, (request, response) => {
