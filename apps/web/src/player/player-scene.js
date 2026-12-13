@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import { pointInHitArea } from '@yhm/shared';
 export class PlayerScene extends Phaser.Scene {
-  constructor({ page, onFound, onMiss, onReady }) {
+  constructor({ page, foundTargetIds = [], onFound, onMiss, onReady }) {
     super({ key: 'PlayerScene' });
     this.page = page; this.onFound = onFound; this.onMiss = onMiss; this.onReady = onReady;
-    this.foundIds = new Set(); this.drag = null; this.pinchDistance = null; this.pinchZoom = null;
+    this.foundIds = new Set(foundTargetIds); this.drag = null; this.pinchDistance = null; this.pinchZoom = null;
   }
   preload() { this.load.image('page-scene', this.page.scene.asset); }
   create() {
@@ -18,6 +18,7 @@ export class PlayerScene extends Phaser.Scene {
     this.input.on('pointerup', (pointer) => this.handlePointerUp(pointer));
     this.input.on('pointerupoutside', (pointer) => this.handlePointerUp(pointer));
     this.foundGraphics = this.add.graphics().setDepth(20);
+    this.drawFoundMarkers();
     this.onReady?.(this);
   }
   getActivePointers() { return this.input.manager.pointers.filter((pointer) => pointer.isDown); }
