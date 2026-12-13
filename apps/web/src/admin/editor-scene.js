@@ -39,6 +39,12 @@ export class EditorScene extends Phaser.Scene {
       this.drag = { start: point, current: point, tool };
       return;
     }
+    const selectedLayer=this.draft.pages[0].scene.layers.find(item=>item.id===this.getSelectedLayerId());
+    const selectedLayerObject=selectedLayer&&this.layerObjects.get(selectedLayer.id);
+    if(selectedLayerObject&&selectedLayerObject.getBounds().contains(point.x,point.y)){
+      this.drag={start:point,current:point,layerId:selectedLayer.id,original:{x:selectedLayer.x??0,y:selectedLayer.y??0},tool:'move-layer'};
+      return;
+    }
     const selected = this.draft.pages[0].targets.find((item) => item.id === this.getSelectedId());
     if (selected && nearHandle(selected.hitArea, point)) {
       this.drag = { start: point, current: point, targetId: selected.id, original: structuredClone(selected.hitArea), tool: 'resize' };
@@ -63,7 +69,7 @@ export class EditorScene extends Phaser.Scene {
     const drag = this.drag;
     this.drag = null;
     const end = { x: pointer.worldX, y: pointer.worldY };
-    if(drag.tool==='move-layer'){const layer=this.draft.pages[0].scene.layers.find(item=>item.id===drag.layerId);if(layer){layer.x=drag.original.x+end.x-drag.start.x;layer.y=drag.original.y+end.y-drag.start.y;this.onLayerChange();}this.renderAreas();return;}
+    if(drag.tool==='move-layer'){const layer=this.draft.pages[0].scene.layers.find(item=>item.id===drag.layerId);if(layer){this.onLayerChange('before',layer);layer.x=drag.original.x+end.x-drag.start.x;layer.y=drag.original.y+end.y-drag.start.y;this.onLayerChange('after',layer);}this.renderAreas();return;}
     if (drag.tool === 'move' || drag.tool === 'resize') {
       const target = this.draft.pages[0].targets.find((item) => item.id === drag.targetId);
       if (target) {
