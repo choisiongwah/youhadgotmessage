@@ -60,7 +60,7 @@ export function createApp({ config, db }) {
     const { data, mimeType, originalName = 'uploaded-asset', gameId = 'starter-game', pageId = null, folder = 'shared', metadata = {} } = request.body ?? {};
     const folders = new Set(['background', 'props', 'hidden-objects', 'animations', 'audio', 'fonts', 'shared']);
     if (typeof gameId !== 'string' || !/^[a-z0-9][a-z0-9-]{1,62}$/.test(gameId) ||
-        (pageId !== null && (typeof pageId !== 'string' || !/^[a-z0-9][a-z0-9-]{1,62}$/.test(pageId))) ||
+        (folder !== 'shared' && (typeof pageId !== 'string' || !/^[a-z0-9][a-z0-9-]{1,62}$/.test(pageId))) ||
         !folders.has(folder) || !metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
       return response.status(400).json({ error: 'Invalid asset organization metadata.' });
     }
