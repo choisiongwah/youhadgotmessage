@@ -356,7 +356,8 @@ export function seedDemoGame(db) {
     const row = db.prepare('SELECT page_json FROM game_pages WHERE id = ? AND game_id = ?').get(demoPage.id, 'demo-hidden-room');
     if (row) {
       const saved = JSON.parse(row.page_json);
-      if (saved.scene?.asset === '/assets/cozy-room.svg' && !saved.scene.layers?.length) {
+      if (['/assets/cozy-room.svg','/assets/cozy-room-v2.svg'].includes(saved.scene?.asset) && !saved.scene.layers?.length) {
+        saved.scene.asset = '/assets/cozy-room-v2.svg';
         saved.scene.layers = demoPage.scene.layers;
         for (const target of saved.targets) {
           const seeded = demoPage.targets.find(item => item.id === target.id);
