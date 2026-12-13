@@ -10,16 +10,16 @@ export class EditorScene extends Phaser.Scene {
   }
 
   preload() {
-    const asset = this.draft.pages[0].scene.asset;
-    if (asset) this.load.image('editor-background', asset);
+    const config=this.draft.pages[0].scene;
+    if(config.asset)this.load.image('editor-background',config.asset);
+    (config.layers??[]).forEach((layer,index)=>{if(layer.asset)this.load.image('editor-layer-'+index,layer.asset);});
   }
 
   create() {
     this.graphics = this.add.graphics();
-    if (this.textures.exists('editor-background')) {
-      this.add.image(0, 0, 'editor-background').setOrigin(0)
-        .setDisplaySize(this.scale.width, this.scale.height);
-    }
+    const config=this.draft.pages[0].scene;
+    if(this.textures.exists('editor-background'))this.add.image(0,0,'editor-background').setOrigin(0).setDisplaySize(config.width,config.height).setDepth(0);
+    (config.layers??[]).forEach((layer,index)=>{if(!this.textures.exists('editor-layer-'+index))return;const image=this.add.image(layer.x??0,layer.y??0,'editor-layer-'+index).setOrigin(0).setDepth(layer.depth??index+1);image.setScale(layer.scaleX??1,layer.scaleY??1).setRotation(layer.rotation??0).setVisible(layer.visible!==false);});
     this.input.on('pointerdown', (pointer) => this.pointerDown(pointer));
     this.input.on('pointermove', (pointer) => this.pointerMove(pointer));
     this.input.on('pointerup', (pointer) => this.pointerUp(pointer));
