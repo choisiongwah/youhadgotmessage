@@ -44,6 +44,7 @@ export class PlayerScene extends Phaser.Scene {
     this.input.on('pointerup',p=>this.handlePointerUp(p));
     this.input.on('pointerupoutside',p=>this.handlePointerUp(p));
     this.foundGraphics=this.add.graphics().setDepth(100);
+    this.debugHitGraphics=this.add.graphics().setDepth(120).setVisible(false);
     this.drawFoundMarkers(); this.refreshVisibility(); this.onReady?.(this);
   }
   getActivePointers(){return this.input.manager.pointers.filter(p=>p.isDown);}
@@ -52,7 +53,9 @@ export class PlayerScene extends Phaser.Scene {
   handlePointerUp(p){if(this.pinchDistance!==null){this.pinchDistance=null;this.pinchZoom=null;return;}if(!this.drag||this.drag.id!==p.id)return;const tap=!this.drag.moved;this.drag=null;if(tap){const w=this.cameras.main.getWorldPoint(p.x,p.y);this.checkTarget(w.x,w.y);}}
   checkTarget(x,y){
     const context={states:this.interactionStates,foundObjectIds:[...this.foundIds]};
-    const target=[...this.page.targets].reverse().find(t=>pointInHitArea({x,y},t.hitArea)&&isObjectVisible(t,context));
+    const target=this.page.targets
+      .filter(t=>pointInHitArea({x,y},t.hitArea)&&isObjectVisible(t,context))
+      .sort((a,b)=>hitAreaSize(a.hitArea)-hitAreaSize(b.hitArea))[0];
     if(!target){this.onMiss?.();return false;}
     if(target.interaction){this.runInteraction(target);return true;}
     if(target.required!==false&&!this.foundIds.has(target.id)){this.foundIds.add(target.id);this.drawFoundMarkers();this.refreshVisibility();this.onFound?.(target,this.foundIds.size);return true;}
@@ -159,9 +162,26 @@ export class PlayerScene extends Phaser.Scene {
     }
   }
   drawFoundMarkers(){if(!this.foundGraphics)return;this.foundGraphics.clear();for(const target of this.page.targets){if(!this.foundIds.has(target.id))continue;const a=target.hitArea,x=hitAreaCenter(a).x,y=hitAreaCenter(a).y;this.foundGraphics.lineStyle(5,0x2f8064,.9).strokeCircle(x,y,36);}}
+  setDebugHitAreas(enabled){this.debugHitGraphics?.setVisible(Boolean(enabled));if(enabled)this.drawDebugHitAreas();}
+  drawDebugHitAreas(){
+    if(!this.debugHitGraphics)return;
+    const g=this.debugHitGraphics;g.clear();
+    const context={states:this.interactionStates,foundObjectIds:[...this.foundIds]};
+    for(const target of this.page.targets){
+      const visible=isObjectVisible(target,context);
+      g.lineStyle(4,target.required===false?0x55a6d8:0xf06b45,visible?0.95:0.3);
+      g.fillStyle(target.required===false?0x55a6d8:0xf06b45,0.12);
+      drawDebugArea(g,target.hitArea);
+    }
+  }
   zoomBy(f){this.cameras.main.setZoom(Phaser.Math.Clamp(this.cameras.main.zoom*f,.55,2.4));}
   resetView(){const {width,height}=this.page.scene;this.cameras.main.setZoom(Math.min(this.scale.width/width,this.scale.height/height));this.cameras.main.centerOn(width/2,height/2);}
   highlightTarget(id){const target=this.page.targets.find(t=>t.id===id);if(!target)return;const a=target.hitArea,{x,y}=hitAreaCenter(a);const ring=this.add.circle(x,y,56,0xf0c66e,.22).setDepth(110);this.tweens.add({targets:ring,alpha:0,scale:1.6,duration:900,onComplete:()=>ring.destroy()});}
+}
+function drawDebugArea(g,area){
+  if(area.type==='rectangle'){g.fillRect(area.x,area.y,area.width,area.height);g.strokeRect(area.x,area.y,area.width,area.height);return;}
+  if(area.type==='ellipse'){g.fillEllipse(area.x,area.y,area.radiusX*2,area.radiusY*2);g.strokeEllipse(area.x,area.y,area.radiusX*2,area.radiusY*2);return;}
+  if(area.type==='polygon'&&area.points?.length){g.beginPath();g.moveTo(area.points[0].x,area.points[0].y);for(const p of area.points.slice(1))g.lineTo(p.x,p.y);g.closePath();g.fillPath();g.strokePath();for(const p of area.points)g.fillCircle(p.x,p.y,6);}
 }
 function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
 
