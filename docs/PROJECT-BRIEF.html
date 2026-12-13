@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>You Had Got Message — Project Design Brief</title>
+<style>
+:root{color-scheme:light;--ink:#172334;--muted:#5c6b7d;--line:#dce4ec;--paper:#fff;--wash:#f3f6fa;--blue:#235c9f;--teal:#147d75;--gold:#a36a12}
+*{box-sizing:border-box}body{margin:0;background:var(--wash);color:var(--ink);font:16px/1.62 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:linear-gradient(130deg,#142b43,#245b78);color:white;padding:52px max(22px,calc((100% - 1100px)/2))}
+header p{max-width:760px;color:#dceaf5;margin-bottom:0}.eyebrow{text-transform:uppercase;letter-spacing:.13em;font-size:.76rem;font-weight:700;color:#a9d6e8}
+h1{font-size:clamp(2rem,5vw,3.5rem);line-height:1.08;margin:.35rem 0 1rem}main{max-width:1100px;margin:28px auto;padding:0 20px 60px}
+nav{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 24px}nav a{background:white;border:1px solid var(--line);border-radius:999px;padding:7px 13px;color:var(--blue);text-decoration:none;font-size:.9rem}
+section,.panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:24px;margin:18px 0;box-shadow:0 4px 18px #142b4308}
+h2{font-size:1.45rem;margin:0 0 12px}h3{font-size:1.05rem;margin:20px 0 7px}p{margin:.5rem 0 1rem}.muted,small{color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:13px}
+.tile{background:var(--wash);border:1px solid var(--line);border-radius:12px;padding:16px}.tile strong{display:block;margin-bottom:5px}
+.pill{display:inline-block;padding:3px 9px;border-radius:99px;background:#e4f2ed;color:#17664f;font-size:.78rem;font-weight:700}
+.warn{background:#fff7e8;border-left:4px solid #d69b35;padding:13px 16px;border-radius:8px}
+code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}pre{background:#111d2b;color:#e2edf7;padding:18px;border-radius:12px;overflow:auto;font-size:.88rem;line-height:1.55}
+table{width:100%;border-collapse:collapse;display:block;overflow-x:auto}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;min-width:130px}th{background:var(--wash)}
+a{color:var(--blue)}.flow{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:15px 0}.flow span{padding:10px 13px;border:1px solid var(--line);background:var(--wash);border-radius:9px;font-weight:650}.arrow{color:var(--muted)}
+footer{max-width:1100px;margin:auto;padding:0 20px 40px;color:var(--muted);font-size:.88rem}
+@media(max-width:600px){section,.panel{padding:17px}header{padding:38px 22px}td,th{min-width:115px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Product design brief · Version 0.1 · December 2026</div>
+  <h1>You Had Got Message</h1>
+  <p>A mobile-first hidden-object game platform. Admins create illustrated pages, define hidden targets and page flow, then publish a playable experience for mobile browsers.</p>
+</header>
+<main>
+<nav>
+  <a href="#vision">Vision</a><a href="#decisions">Decisions</a><a href="#experience">Experience</a><a href="#editor">Editor</a><a href="#architecture">Architecture</a><a href="#structure">File structure</a><a href="#phases">Phases</a>
+</nav>
+
+<section id="vision">
+<h2>1. Product vision</h2>
+<p>Build a reusable authoring platform, not a one-off recreation of a single game. The admin creates games made of ordered pages. Each page contains an illustration and hidden objects. The player finds all required objects, sees a completion message, and explicitly chooses to continue when another page is configured.</p>
+<div class="grid">
+ <div class="tile"><strong>Player experience</strong>Portrait-first browser game, tap-to-find objects, zoom/pan, object checklist, clear completion and next-page action.</div>
+ <div class="tile"><strong>Admin experience</strong>Private editor to upload artwork, draw hit areas, manage layers, arrange pages and configure navigation.</div>
+ <div class="tile"><strong>Publishing</strong>Draft editing separated from immutable published snapshots, with a public game URL.</div>
+</div>
+</section>
+
+<section id="decisions">
+<h2>2. Confirmed product and technical decisions</h2>
+<table><tr><th>Area</th><th>Decision</th><th>Implication</th></tr>
+<tr><td>Game mode</td><td>Classic hidden-object only for v1</td><td>Do not build spot-the-difference or other modes yet.</td></tr>
+<tr><td>Illustrations</td><td>Both single-image and layered</td><td>One shared scene model and runtime renderer with two authoring/rendering modes.</td></tr>
+<tr><td>Editor access</td><td>Admin-only</td><td>Player routes are public; all authoring APIs require admin authentication.</td></tr>
+<tr><td>Orientation</td><td>Portrait-first</td><td>Responsive mobile browser layout and touch-first controls.</td></tr>
+<tr><td>Language</td><td>JavaScript only</td><td>ES modules; no TypeScript.</td></tr>
+<tr><td>Frontend</td><td>Vanilla HTML/CSS/JavaScript</td><td>No React or frontend UI framework.</td></tr>
+<tr><td>Canvas/game</td><td>Phaser 3</td><td>Phaser powers the player and interactive editor canvas; ordinary admin panels remain HTML/CSS.</td></tr>
+<tr><td>Backend</td><td>Node.js + Express</td><td>REST API and service/repository boundaries.</td></tr>
+<tr><td>Database</td><td>SQLite initially</td><td>Database access behind repository interfaces to enable later PostgreSQL migration.</td></tr>
+<tr><td>Scoring</td><td>None</td><td>No stars, points, timer scoring, leaderboard or rank.</td></tr>
+<tr><td>Page transition</td><td>Completion message with Next button</td><td>Do not auto-advance after finding the final object.</td></tr>
+<tr><td>Progress</td><td>Resume enabled</td><td>Save found objects/current page for anonymous player session.</td></tr>
+</table>
+<div class="warn"><strong>Product naming note:</strong> Repository name is <code>youhadgotmessage</code> and current description is “Find hidden message”. The product name and public-facing copy can be changed later without changing the technical architecture.</div>
+</section>
+
+<section id="experience">
+<h2>3. Player experience and page flow</h2>
+<div class="flow"><span>Game URL</span><b class="arrow">→</b><span>Configured start page</span><b class="arrow">→</b><span>Find required objects</span><b class="arrow">→</b><span>Completion message</span><b class="arrow">→</b><span>Next button</span></div>
+<h3>Page completion rules</h3>
+<ul>
+<li>Only objects marked <code>required: true</code> block page completion.</li>
+<li>When all required objects are found, stop accepting further target selections and show the page's completion panel.</li>
+<li>If action is <code>next_page</code> or <code>go_to_page</code>, show the configured completion message and a Next button that loads the configured target page.</li>
+<li>If action is <code>complete_game</code>, show the designed final completion screen and its configured button action.</li>
+<li>Do not infer the next page from array order. Navigation uses stable page IDs.</li>
+<li>Page display order, designated start page and next-page target are independent settings.</li>
+</ul>
+<h3>Mobile layout</h3>
+<div class="grid">
+<div class="tile"><strong>Header</strong>Page title, pause/menu control and simple progress count (found / required), not a score.</div>
+<div class="tile"><strong>Scene viewport</strong>Illustration with pinch zoom, one-finger pan and tap target detection.</div>
+<div class="tile"><strong>Object checklist</strong>Target thumbnails/names; found targets visibly marked.</div>
+<div class="tile"><strong>Completion panel</strong>Designed message, optional artwork/sound and Next or Finish button.</div>
+</div>
+<h3>Touch and coordinate requirements</h3>
+<ul>
+<li>Persist hit-area geometry in original scene coordinates, not CSS/display pixels.</li>
+<li>Use normalized coordinates (0..1) or a documented scene-pixel coordinate system consistently.</li>
+<li>Convert pointer positions through the active Phaser camera before hit testing.</li>
+<li>Support polygon, rectangle and ellipse hit areas.</li>
+<li>Offer configurable hit-area tolerance for small targets; avoid expensive pixel-perfect hit tests as the default.</li>
+<li>Prevent browser scrolling/selection while interacting with the game canvas, without blocking normal page controls.</li>
+</ul>
+</section>
+
+<section id="editor">
+<h2>4. Admin editor design</h2>
+<p>The editor is an authoring workspace around a Phaser canvas. Keep forms, menus and side panels as semantic HTML; use Phaser for scene preview, selecting objects, drawing/editing geometry and layer manipulation.</p>
+<div class="grid">
+<div class="tile"><strong>Top toolbar</strong>Save, undo, redo, preview, validate, publish.</div>
+<div class="tile"><strong>Left panel</strong>Page list, hidden-object list, asset library and layer hierarchy.</div>
+<div class="tile"><strong>Center canvas</strong>Illustration preview, selection outlines, polygon vertices and transform handles.</div>
+<div class="tile"><strong>Right inspector</strong>Selected object/layer properties, geometry, thumbnail, hint and visibility.</div>
+<div class="tile"><strong>Page settings</strong>Page title/order, start-page designation, completion action, target page and message.</div>
+<div class="tile"><strong>Completion designer</strong>Background, heading, description, decorative asset, button label and button action.</div>
+</div>
+<h3>Authoring workflow</h3>
+<ol><li>Create a game and its pages.</li><li>Upload a background illustration; choose single-image or layered scene.</li><li>Add hidden objects, thumbnails and names.</li><li>Draw/edit hit areas using polygon, rectangle or ellipse tools.</li><li>For layered scenes, add image layers and configure position, scale, rotation, opacity, depth and visibility.</li><li>Configure the page completion action and destination page.</li><li>Preview at a portrait mobile viewport and test all hit areas.</li><li>Run validation, save draft and publish a version snapshot.</li></ol>
+<h3>Editor quality requirements</h3>
+<ul><li>Undo/redo command history for geometry and layer edits.</li><li>Autosave or clear unsaved-change state; avoid silent data loss.</li><li>Replace an asset without unexpectedly resetting its scene placement or hit areas.</li><li>Warn about missing assets, missing targets, overlapping hit areas and invalid navigation references.</li><li>Prevent deletion of a page still referenced by the start-page setting or another page's navigation unless references are repaired.</li></ul>
+</section>
+
+<section id="architecture">
+<h2>5. Technical architecture</h2>
+<div class="flow"><span>Vanilla JS web app</span><b class="arrow">→</b><span>Shared game config</span><b class="arrow">→</b><span>Express REST API</span><b class="arrow">→</b><span>Repository layer</span><b class="arrow">→</b><span>SQLite</span></div>
+<div class="grid">
+<div class="tile"><strong>Player runtime</strong>Phaser 3 scenes, camera, touch input, scene renderer, hit detection, object state and page navigation.</div>
+<div class="tile"><strong>Admin editor</strong>Vanilla JS admin shell + Phaser editor canvas; HTML/CSS panels for controls and properties.</div>
+<div class="tile"><strong>Backend</strong>Express routes, controllers, services, validation, authentication and asset handling.</div>
+<div class="tile"><strong>Persistence</strong>SQLite for relational metadata/progress; local asset storage behind an adapter; JSON for import/export and snapshots.</div>
+</div>
+<h3>Key module boundaries</h3>
+<ul>
+<li><code>game-engine</code> must not import admin/editor code.</li>
+<li><code>editor-core</code> must not depend on Express or database implementation.</li>
+<li><code>game-config</code> owns schema validation and versioning shared by player, editor and API.</li>
+<li>Services depend on repository interfaces, not directly on SQLite queries.</li>
+<li>Published player endpoints serve validated immutable snapshots, not mutable drafts.</li>
+</ul>
+<h3>Scene modes</h3>
+<table><tr><th>Single image</th><th>Layered</th></tr>
+<tr><td>One flattened background plus independent hidden-object hit areas and thumbnails.</td><td>Background plus ordered image layers; layers can move/scale/rotate/change opacity/depth. A hidden target may be associated with a layer.</td></tr></table>
+<h3>Suggested data entities</h3>
+<p><code>users</code>, <code>games</code>, <code>pages</code>, <code>page_objects</code>, <code>scene_layers</code>, <code>assets</code>, <code>completion_screens</code>, <code>game_versions</code>, <code>player_sessions</code>, <code>player_page_progress</code>.</p>
+<h3>Publishing lifecycle</h3>
+<div class="flow"><span>Draft</span><b class="arrow">→</b><span>Validate</span><b class="arrow">→</b><span>Snapshot/version</span><b class="arrow">→</b><span>Published</span></div>
+<p>Published versions are immutable. Editing a published game creates a new draft/version so active players do not see half-finished admin changes.</p>
+</section>
+
+<section id="structure">
+<h2>6. Proposed repository file structure</h2>
+<pre>youhadgotmessage/
+├── apps/
+│   ├── web/
+│   │   ├── index.html
+│   │   ├── src/
+│   │   │   ├── main.js
+│   │   │   ├── router.js
+│   │   │   ├── player/
+│   │   │   │   ├── PlayerApp.js
+│   │   │   │   ├── PlayerUI.js
+│   │   │   │   ├── GameManager.js
+│   │   │   │   ├── PageManager.js
+│   │   │   │   └── CompletionManager.js
+│   │   │   ├── admin/
+│   │   │   │   ├── AdminApp.js
+│   │   │   │   ├── editor/
+│   │   │   │   │   ├── EditorScene.js
+│   │   │   │   │   ├── CanvasManager.js
+│   │   │   │   │   ├── SelectionManager.js
+│   │   │   │   │   ├── PolygonTool.js
+│   │   │   │   │   ├── RectangleTool.js
+│   │   │   │   │   ├── EllipseTool.js
+│   │   │   │   │   ├── LayerManager.js
+│   │   │   │   │   └── HistoryManager.js
+│   │   │   │   └── panels/
+│   │   │   │       ├── PagePanel.js
+│   │   │   │       ├── ObjectPanel.js
+│   │   │   │       ├── LayerPanel.js
+│   │   │   │       ├── PropertiesPanel.js
+│   │   │   │       └── NavigationPanel.js
+│   │   │   ├── services/
+│   │   │   └── styles/
+│   │   └── public/
+│   └── api/
+│       └── src/
+│           ├── server.js
+│           ├── routes/
+│           ├── controllers/
+│           ├── services/
+│           ├── middleware/
+│           ├── repositories/
+│           ├── database/
+│           └── storage/
+├── packages/
+│   ├── game-engine/
+│   │   └── src/
+│   │       ├── Engine.js
+│   │       ├── scenes/
+│   │       ├── SceneRenderer.js
+│   │       ├── CameraController.js
+│   │       ├── InputController.js
+│   │       ├── HitDetection.js
+│   │       ├── ObjectManager.js
+│   │       └── GameState.js
+│   ├── game-config/
+│   │   └── src/
+│   │       ├── GameConfig.js
+│   │       ├── PageConfig.js
+│   │       ├── SceneConfig.js
+│   │       ├── NavigationConfig.js
+│   │       └── ConfigValidator.js
+│   ├── editor-core/
+│   │   └── src/
+│   │       ├── geometry/
+│   │       ├── coordinates/
+│   │       ├── commands/
+│   │       └── history/
+│   └── shared/
+│       └── src/
+│           ├── constants.js
+│           ├── events.js
+│           └── utils.js
+├── data/                  # local-only; gitignored
+│   ├── database/
+│   ├── assets/
+│   ├── backups/
+│   └── exports/
+├── database/
+│   ├── migrations/
+│   └── seeds/
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   └── e2e/
+├── docs/
+│   ├── PROJECT-BRIEF.html
+│   ├── PRD.md
+│   ├── PROGRESS.md
+│   └── ARCHITECTURE-DECISIONS.md
+├── package.json
+├── pnpm-workspace.yaml
+├── .env.example
+├── .gitignore
+└── README.md</pre>
+</section>
+
+<section id="phases">
+<h2>7. Delivery phases and definition of done</h2>
+<table><tr><th>Phase</th><th>Deliverable</th><th>Exit criteria</th></tr>
+<tr><td>M0 · Product baseline</td><td>PRD, design brief, architecture decisions and progress tracker.</td><td>Scope and key decisions reviewed and agreed.</td></tr>
+<tr><td>M1 · Foundation</td><td>JS monorepo, Vite web app, Express API, SQLite migrations and shared config.</td><td>Install/build/start works; health endpoint and database migration pass.</td></tr>
+<tr><td>M2 · Player vertical slice</td><td>One portrait scene, hidden objects, checklist, hit detection, zoom/pan and completion/Next.</td><td>Works on Android Chrome; coordinate tests pass at multiple viewport sizes.</td></tr>
+<tr><td>M3 · Page flow and resume</td><td>Multiple pages, designated start page, configured target page, completion screen and saved progress.</td><td>Player resumes correctly and follows explicit page IDs, not array order.</td></tr>
+<tr><td>M4 · Single-image editor</td><td>Upload background, create objects, draw polygon/rectangle/ellipse hit areas, save and preview.</td><td>Admin can create a playable page without editing JSON/code.</td></tr>
+<tr><td>M5 · Layered editor</td><td>Layer import, transform, ordering, visibility and target-layer association.</td><td>Layered page renders and hit testing remains correct after transforms.</td></tr>
+<tr><td>M6 · Publishing/admin</td><td>Game/page management, validation, draft/published snapshots and public links.</td><td>Draft edits cannot alter a published version until republished.</td></tr>
+<tr><td>M7 · Hardening</td><td>Mobile polish, upload validation, backups, tests, PWA and deployment readiness.</td><td>Critical browser tests and restore/backup checks pass.</td></tr>
+</table>
+</section>
+
+<section>
+<h2>8. Risks and safeguards</h2>
+<ul>
+<li><strong>Coordinate drift:</strong> store geometry in scene coordinates and test camera conversion across viewport sizes and zoom levels.</li>
+<li><strong>Layer transform complexity:</strong> define whether target geometry is scene-relative or layer-local; use layer-local geometry when a target should move with its layer.</li>
+<li><strong>Data loss:</strong> SQLite transactions, migration scripts, regular backups and clear editor save state.</li>
+<li><strong>Broken navigation:</strong> validate start page, destination IDs and completion screen references before publish.</li>
+<li><strong>Asset path changes:</strong> use stable asset IDs and storage keys rather than hardcoded local paths in game configs.</li>
+<li><strong>Public/private boundaries:</strong> enforce admin authorization on every write endpoint; public APIs return published content only.</li>
+<li><strong>Migration:</strong> isolate SQL and persistence behind repositories; avoid SQLite-specific behaviour leaking into game services.</li>
+</ul>
+</section>
+
+<section>
+<h2>9. Review checklist</h2>
+<ul>
+<li>Does the player always wait for the user to press Next after a page completion message?</li>
+<li>Can the admin choose any page as the starting page?</li>
+<li>Can each page route to a specific page or the final completion screen?</li>
+<li>Can the same runtime play single-image and layered scenes?</li>
+<li>Are all target coordinates stable through responsive scaling, zoom and pan?</li>
+<li>Can progress resume from the last incomplete page?</li>
+<li>Are published snapshots protected from draft edits?</li>
+</ul>
+</section>
+</main>
+<footer>Document owner: You Had Got Message project · Version 0.1 · This brief is the reviewable product/technical baseline. The PRD and progress tracker are the operational source of truth for requirements and delivery status.</footer>
+</body>
+</html>
