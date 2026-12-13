@@ -80,3 +80,26 @@ button { font: inherit; }
 .preview-debug-bar{display:flex;justify-content:flex-end;margin:8px 0;color:#756b5b;font-size:.75rem}
 .preview-debug-bar label{display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #d8cbb8;border-radius:9px;background:#fffaf2}
 .preview-debug-bar input{accent-color:#9b684e}
+
+
+/* Player layout: use the available viewport instead of the former narrow card. */
+#app:has(.player){width:100%;padding:clamp(10px,1.5vw,22px);overflow-x:hidden}
+.player{width:100%;max-width:none;margin:0}
+.player .topbar,.player .intro,.player .target-panel,.player .scene-section,.player .player-footer{width:100%;max-width:none}
+.player .intro{margin:12px 0 10px}
+.player .target-panel{border-radius:14px}
+.player .scene-section{margin-top:12px}
+.player .scene-frame{width:100%;max-width:none;height:70dvh;min-height:360px;max-height:900px;aspect-ratio:auto;margin:0;border-width:4px;border-radius:14px}
+.player #game-canvas,.player #game-canvas canvas{width:100%!important;height:100%!important}
+.player .scene-tools{width:100%;max-width:none;margin-top:8px}
+.player-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.replay-button{min-height:34px;padding:0 12px;border:1px solid #d9c9b4;border-radius:10px;color:#675b48;background:#fffaf2;font-size:.72rem;font-weight:700}
+.replay-button:disabled{opacity:.55;cursor:wait}
+.player .player-footer{padding-top:8px}
+@media(max-width:700px){
+  #app:has(.player){padding:8px}
+  .player .scene-frame{height:70dvh;min-height:300px}
+  .player .target-list{gap:5px}
+  .player .target-chip{font-size:.68rem}
+  .player .scene-status{font-size:.66rem}
+}
