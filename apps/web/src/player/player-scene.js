@@ -130,13 +130,13 @@ export class PlayerScene extends Phaser.Scene {
     };
     applyAngle(this.cupboardLeft,cupboardOpen?-72:0);
     applyAngle(this.cupboardRight,cupboardOpen?72:0);
-    this.brassKey?.setVisible(cupboardOpen);
+    this.brassKey?.setVisible(cupboardOpen && !this.foundIds.has('brass-key'));
     if(this.drawerVisual){
       if(animate)this.tweens.add({targets:this.drawerVisual,y:drawerOpen?835:780,duration:300,ease:'Cubic.easeOut'});
       else this.drawerVisual.setY(drawerOpen?835:780);
     }
     this.letterVisual?.setVisible(drawerOpen);
-    this.finalTokenVisual?.setVisible(safeOpen);
+    this.finalTokenVisual?.setVisible(safeOpen && !this.foundIds.has('final-token'));
   }
   refreshVisibility(){
     const context={states:this.interactionStates,foundObjectIds:[...this.foundIds]};
@@ -154,8 +154,9 @@ export class PlayerScene extends Phaser.Scene {
   }
   hideFoundTarget(id) {
     const target=this.page.targets.find(item=>item.id===id);
-    if(!target)return;
-    if(target.layerId)this.objects.get(target.layerId)?.setVisible(false);
+    if(target?.layerId)this.objects.get(target.layerId)?.setVisible(false);
+    if(id==='brass-key')this.brassKey?.setVisible(false);
+    if(id==='final-token')this.finalTokenVisual?.setVisible(false);
   }
   setDebugHitAreas(enabled){this.debugHitGraphics?.setVisible(Boolean(enabled));if(enabled)this.drawDebugHitAreas();}
   drawDebugHitAreas(){
