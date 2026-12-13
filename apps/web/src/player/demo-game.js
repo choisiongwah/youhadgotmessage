@@ -124,12 +124,7 @@ export const demoGame = { id: 'demo-hidden-room', title: 'The Cosy Room', page: 
       "id": "cupboard",
       "name": "Wooden cupboard",
       "required": false,
-      "hitArea": {
-        "type": "rectangle",
-        "x": 70,
-        "y": 280,
-        "width": 230,
-        "height": 360
+      "hitArea": { "type": "rectangle", "x": 600, "y": 170, "width": 250, "height": 480
       },
       "interaction": {
         "id": "cupboard",
@@ -303,34 +298,16 @@ export const demoGame = { id: 'demo-hidden-room', title: 'The Cosy Room', page: 
       "id": "brass-key",
       "name": "Brass key",
       "required": true,
-      "visibleWhen": {
-        "type": "state_is",
-        "objectId": "cupboard",
-        "value": "open"
-      },
-      "hitArea": {
-        "type": "ellipse",
-        "x": 180,
-        "y": 540,
-        "radiusX": 30,
-        "radiusY": 18
+      "visibleWhen": { "type": "state_is", "objectId": "cupboard", "value": "open" },
+      "hitArea": { "type": "rectangle", "x": 695, "y": 525, "width": 105, "height": 60
       }
     },
     {
       "id": "final-token",
       "name": "Final token",
       "required": true,
-      "visibleWhen": {
-        "type": "state_is",
-        "objectId": "safe",
-        "value": "unlocked"
-      },
-      "hitArea": {
-        "type": "ellipse",
-        "x": 770,
-        "y": 900,
-        "radiusX": 32,
-        "radiusY": 28
+      "visibleWhen": { "type": "state_is", "objectId": "safe", "value": "unlocked" },
+      "hitArea": { "type": "ellipse", "x": 750, "y": 1080, "radiusX": 40, "radiusY": 40
       }
     }
   ],
