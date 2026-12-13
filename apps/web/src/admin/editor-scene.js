@@ -12,7 +12,7 @@ export class EditorScene extends Phaser.Scene {
     (scene.layers??[]).forEach((layer,i)=>{if(layer.asset){if(layer.animation)this.load.spritesheet('editor-layer-'+i,layer.asset,{frameWidth:layer.animation.frameWidth,frameHeight:layer.animation.frameHeight});else this.load.image('editor-layer-'+i,layer.asset);}});
   }
   create(){
-    this.graphics=this.add.graphics();
+    this.graphics=this.add.graphics().setDepth(100000);
     const scene=this.draft.pages[0].scene;
     if(this.textures.exists('editor-background'))this.add.image(0,0,'editor-background').setOrigin(0).setDisplaySize(scene.width,scene.height).setDepth(0);
     (scene.layers??[]).forEach((layer,i)=>{
