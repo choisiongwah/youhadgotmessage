@@ -238,7 +238,13 @@ async function uploadFont(event){const file=event.target.files[0];if(!file)retur
 function refreshFontAssets(){const list=root.querySelector('#font-list');if(!list)return;list.innerHTML=state.assets.filter(a=>a.mimeType==='font/woff2').map(a=>'<div class="target-row"><span>Aa</span><span>'+escapeHtml(a.originalName)+'</span><button class="asset-delete" data-delete-asset="'+escapeHtml(a.id)+'">Delete</button></div>').join('')||'<p class="admin-hint">No WOFF2 fonts uploaded yet.</p>';list.querySelectorAll('[data-delete-asset]').forEach(button=>button.addEventListener('click',()=>deleteAsset(button.dataset.deleteAsset)));}
 async function deleteAsset(id){
   const asset=state.assets.find(item=>item.id===id);
-  if(!asset||!confirm('Delete uploaded file "'+asset.originalName+'" from the asset library?'))return;
+  if(!asset)return;
+  const draftJson=JSON.stringify(state.draft);
+  if(draftJson.includes(id)||draftJson.includes(asset.url)){
+    alert('This asset is still used by the current draft. Remove its background or scene layer first, then save the draft before deleting it.');
+    return;
+  }
+  if(!confirm('Delete uploaded file "'+asset.originalName+'" from the asset library?'))return;
   try{
     await adminRequest('/api/admin/assets/'+encodeURIComponent(id),{method:'DELETE'});
     await refreshAssets();
