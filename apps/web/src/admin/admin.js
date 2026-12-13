@@ -86,9 +86,10 @@ function refreshAssetLibrary(){
   list.innerHTML=folders.map(folder=>{
     const items=images.filter(a=>a.folder===folder);
     if(!items.length)return '';
-    return '<div class="asset-folder"><p>'+labels[folder]+'</p>'+items.map(a=>'<div class="asset-item"><span>'+escapeHtml(a.originalName)+'</span><button data-place-asset="'+escapeHtml(a.id)+'">Place</button></div>').join('')+'</div>';
+    return '<div class="asset-folder"><p>'+labels[folder]+'</p>'+items.map(a=>'<div class="asset-item"><span>'+escapeHtml(a.originalName)+'</span><button data-place-asset="'+escapeHtml(a.id)+'">Place</button><button class="asset-delete" data-delete-asset="'+escapeHtml(a.id)+'" title="Delete uploaded asset">Delete</button></div>').join('')+'</div>';
   }).join('')||'<p class="admin-hint">No image assets in this page yet. Upload a prop or hidden-object image below.</p>';
   list.querySelectorAll('[data-place-asset]').forEach(button=>button.addEventListener('click',()=>{const asset=state.assets.find(a=>a.id===button.dataset.placeAsset);if(asset)placeAsset(asset);}));
+  list.querySelectorAll('[data-delete-asset]').forEach(button=>button.addEventListener('click',()=>deleteAsset(button.dataset.deleteAsset)));
 }
 async function placeAsset(asset){
   const dimensions=await loadImageDimensions(asset.url);
@@ -224,9 +225,20 @@ function refreshLayers(){
 }
 function moveLayer(index,delta){const layers=currentPage().scene.layers??[];const next=index+delta;if(next<0||next>=layers.length)return;snapshot();[layers[index],layers[next]]=[layers[next],layers[index]];layers.forEach((layer,i)=>layer.depth=i+1);refreshLayers();startCanvas();}
 async function uploadAudio(event){const file=event.target.files[0];if(!file)return;if(file.size>12*1024*1024){alert('Audio must be 12 MB or smaller.');return;}const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});try{await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type,originalName:file.name,...assetUploadContext('audio')})});await refreshAssets();}catch(error){alert(error.message);}}
-function refreshAudioAssets(){const list=root.querySelector('#audio-list');if(!list)return;list.innerHTML=state.assets.filter(a=>a.mimeType.startsWith('audio/')).map(a=>'<div class="target-row"><span>♫</span><span>'+escapeHtml(a.originalName)+'</span><button data-sound="'+escapeHtml(a.id)+'">Use</button></div>').join('')||'<p class="admin-hint">No sound files uploaded yet.</p>';list.querySelectorAll('[data-sound]').forEach(button=>button.addEventListener('click',()=>{const target=currentPage().targets.find(t=>t.id===state.selectedId);if(!target){alert('Select an object first.');return;}snapshot();target.interaction??={id:target.id,kind:'toggle',initialState:'off',states:[{id:'off'},{id:'on'}],action:{type:'toggle_state'}};target.interaction.sound=state.assets.find(a=>a.id===button.dataset.sound)?.url;target.interaction.soundAssetId=button.dataset.sound;alert('Sound assigned to '+target.name+'. Save the draft to keep this change.');}));}
+function refreshAudioAssets(){const list=root.querySelector('#audio-list');if(!list)return;list.innerHTML=state.assets.filter(a=>a.mimeType.startsWith('audio/')).map(a=>'<div class="target-row"><span>♫</span><span>'+escapeHtml(a.originalName)+'</span><button data-sound="'+escapeHtml(a.id)+'">Use</button><button class="asset-delete" data-delete-asset="'+escapeHtml(a.id)+'">Delete</button></div>').join('')||'<p class="admin-hint">No sound files uploaded yet.</p>';list.querySelectorAll('[data-sound]').forEach(button=>button.addEventListener('click',()=>{const target=currentPage().targets.find(t=>t.id===state.selectedId);if(!target){alert('Select an object first.');return;}snapshot();target.interaction??={id:target.id,kind:'toggle',initialState:'off',states:[{id:'off'},{id:'on'}],action:{type:'toggle_state'}};target.interaction.sound=state.assets.find(a=>a.id===button.dataset.sound)?.url;target.interaction.soundAssetId=button.dataset.sound;alert('Sound assigned to '+target.name+'. Save the draft to keep this change.');}));list.querySelectorAll('[data-delete-asset]').forEach(button=>button.addEventListener('click',()=>deleteAsset(button.dataset.deleteAsset)));}
 async function uploadFont(event){const file=event.target.files[0];if(!file)return;if(file.size>12*1024*1024){alert('Font must be 12 MB or smaller.');return;}const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});try{await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:'font/woff2',originalName:file.name,...assetUploadContext('fonts')})});await refreshAssets();}catch(error){alert(error.message);}}
-function refreshFontAssets(){const list=root.querySelector('#font-list');if(!list)return;list.innerHTML=state.assets.filter(a=>a.mimeType==='font/woff2').map(a=>'<div class="target-row"><span>Aa</span><span>'+escapeHtml(a.originalName)+'</span></div>').join('')||'<p class="admin-hint">No WOFF2 fonts uploaded yet.</p>';}
+function refreshFontAssets(){const list=root.querySelector('#font-list');if(!list)return;list.innerHTML=state.assets.filter(a=>a.mimeType==='font/woff2').map(a=>'<div class="target-row"><span>Aa</span><span>'+escapeHtml(a.originalName)+'</span><button class="asset-delete" data-delete-asset="'+escapeHtml(a.id)+'">Delete</button></div>').join('')||'<p class="admin-hint">No WOFF2 fonts uploaded yet.</p>';list.querySelectorAll('[data-delete-asset]').forEach(button=>button.addEventListener('click',()=>deleteAsset(button.dataset.deleteAsset)));}
+async function deleteAsset(id){
+  const asset=state.assets.find(item=>item.id===id);
+  if(!asset||!confirm('Delete uploaded file "'+asset.originalName+'" from the asset library?'))return;
+  try{
+    await adminRequest('/api/admin/assets/'+encodeURIComponent(id),{method:'DELETE'});
+    await refreshAssets();
+  }catch(error){
+    const refs=error.details?.length?error.details.join('\\n'):'';
+    alert(error.message+(refs?'\\n\\nUsed at:\\n'+refs:''));
+  }
+}
 async function saveDraft(){
   try{await adminRequest('/api/admin/draft',{method:'PUT',body:JSON.stringify(state.draft)});state.dirty=false;state.games=(await adminRequest('/api/admin/games')).games;updateSaveState();root.querySelector('#save-state').textContent='Saved just now';}
   catch(error){alert([error.message,...(error.details??[])].join('\n'));}
