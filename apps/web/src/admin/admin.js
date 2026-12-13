@@ -51,7 +51,8 @@ function renderEditor() {
   root.querySelector('#add-target').addEventListener('click',()=>{snapshot();const id='target-'+crypto.randomUUID();currentPage().targets.push({id,name:'New object',required:true,hitArea:{type:'rectangle',x:Math.max(0,currentPage().scene.width/2-50),y:Math.max(0,currentPage().scene.height/2-50),width:100,height:100}});selectTarget(id);});
   root.querySelector('#background-file').addEventListener('change',uploadBackground);
   root.querySelector('#layer-file').addEventListener('change',uploadLayer);
-  root.querySelector('#audio-file').addEventListener('change',uploadAudio);\n  root.querySelector('#font-file').addEventListener('change',uploadFont);
+  root.querySelector('#audio-file').addEventListener('change',uploadAudio);
+  root.querySelector('#font-file').addEventListener('change',uploadFont);
   root.querySelector('#undo').addEventListener('click',undo);
   root.querySelector('#redo').addEventListener('click',redo);
   root.querySelector('#save').addEventListener('click',saveDraft);
