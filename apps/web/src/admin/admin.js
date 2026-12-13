@@ -115,7 +115,7 @@ async function uploadBackground(event){
   try{
     const result=await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type})});
     const image=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=result.asset;});
-    snapshot();currentPage().scene={mode:'single-image',asset:result.asset,width:image.naturalWidth,height:image.naturalHeight};
+    snapshot();currentPage().scene={mode:'single-image',asset:result.asset,width:image.naturalWidth,height:image.naturalHeight,layers:currentPage().scene.layers??[]};
     if(state.game){state.game.destroy(true);state.game=null;}startCanvas();root.querySelector('#empty-scene').classList.add('hidden');
   }catch(error){alert(error.message);}
 }

@@ -60,7 +60,7 @@ export class PlayerScene extends Phaser.Scene {
     if(!result.ok){this.onInteraction?.({type:'blocked',target,message:def.blockedMessage??'You cannot use this yet.'},this);return;}
     if(result.state!==undefined)this.interactionStates[def.id]=result.state;
     const visual=this.objects.get(target.id);if(visual?.setText)visual.setText(this.interactionLabel(target));
-    if(target.id==='day-night')this.interactionOverlay.setFillStyle(0x101827,result.state==='night'?.34:0);
+    if(target.id==='day-night')this.interactionOverlay.setFillStyle(0x101827,result.state === 'night' ? 0.34 : 0);
     if(result.modal){this.onInteraction?.({type:'inspect',target,modal:result.modal},this);}
     else if(result.password){this.onInteraction?.({type:'password',target,password:result.password},this);}
     else this.onInteraction?.({type:'changed',target,state:result.state},this);

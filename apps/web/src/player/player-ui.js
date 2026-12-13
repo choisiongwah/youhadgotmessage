@@ -80,7 +80,7 @@ export function renderPlayerShell(root, game, options = {}) {
       status.classList.remove('miss');
       status.classList.add('success');
       const completed = found.size === targets.length;
-      progressSavePromise = Promise.resolve(options.onProgress?.([...found], completed)).catch(() => {
+      progressSavePromise = Promise.resolve(options.onProgress?.([...found], completed)).catch((error) => {
         status.textContent = 'Progress could not be saved. Check your connection.';
         throw error;
       });
