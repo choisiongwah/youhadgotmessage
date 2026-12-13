@@ -68,3 +68,7 @@ button { font: inherit; }
 .asset-item{display:flex;align-items:center;gap:6px;min-width:0;padding:5px 2px;border-top:1px solid #38322c}
 .asset-item span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ddd3c5;font-size:.68rem}
 .asset-item button{padding:4px 7px;border:1px solid #796046;border-radius:6px;color:#f0d3b2;background:#403329;font-size:.63rem;cursor:pointer}
+
+.game-switch-label{display:flex;align-items:center;gap:8px;margin-left:18px;color:#b9ad9d;font-size:.68rem;white-space:nowrap}
+.game-switch-label select{max-width:250px;min-height:34px;padding:5px 28px 5px 9px;border:1px solid #62513e;border-radius:7px;color:#f0e6d7;background:#211e1b;font:inherit}
+@media(max-width:800px){.game-switch-label{margin:8px 0 0;width:100%}.game-switch-label select{flex:1;max-width:none}}
