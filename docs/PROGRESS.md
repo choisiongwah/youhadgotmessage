@@ -13,7 +13,7 @@
 | M3 | Page flow, progress persistence and resume API | MERGED; multi-page authoring remains | [PR #3](https://github.com/choisiongwah/youhadgotmessage/pull/3) |
 | M4 | Single-image visual editor | DONE | [PR #4](https://github.com/choisiongwah/youhadgotmessage/pull/4) |
 | M5 | Interactive layered scene editor | DONE | [PR #5](https://github.com/choisiongwah/youhadgotmessage/pull/5), [CI run](https://github.com/choisiongwah/youhadgotmessage/actions/runs/49069077092) |
-| M5.1 | Visual asset & object authoring | PR OPEN; CI PASS | [PR #6](https://github.com/choisiongwah/youhadgotmessage/pull/6), [CI run](https://github.com/choisiongwah/youhadgotmessage/actions/runs/49070432799) |
+| M5.1 | Visual asset & object authoring | PR OPEN; CI PASS | [PR #6](https://github.com/choisiongwah/youhadgotmessage/pull/6), [CI run](https://github.com/choisiongwah/youhadgotmessage/actions/runs/49070562527) |
 | M6 | Publishing | NOT STARTED | Draft/published lifecycle and immutable snapshots |
 | M7 | Hardening | NOT STARTED | Asset validation, backups, mobile hardening and deployment |
 
@@ -60,6 +60,7 @@
 - [x] Place assets on the canvas and drag selected layers to position them.
 - [x] Create linked hidden-object targets and hit areas from placed layers.
 - [x] Keep linked hit areas aligned when layer position/scale changes.
+- [x] Hide linked collectible layers after discovery and restore that state on resume.
 - [x] Spritesheet metadata validation and reusable frame/FPS/loop settings.
 - [x] CI unit tests, API/admin smoke test and production workspace build.
 - [ ] Manual desktop/Android validation.
