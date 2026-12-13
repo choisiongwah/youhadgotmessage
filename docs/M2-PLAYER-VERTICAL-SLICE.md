@@ -12,7 +12,7 @@
 - Unit tests for hit geometry, camera coordinate conversion and gesture recognition.
 
 ## Demo fixture
-The demo fixture is bundled in apps/web/src/player/demo-game.js and is not yet loaded from the API. M2 proves the player runtime in isolation. M3 introduces game/page APIs, stable page-ID navigation and anonymous progress persistence. M6 introduces immutable published snapshots and public published-game delivery.
+The player can now load the published demo game and its page from the API. Anonymous session IDs are stored locally, progress is persisted per page, and the player restores found targets when resumed. M3 adds the first persistence/API slice; multi-page authoring and API route integration tests remain in progress. M6 introduces immutable published snapshots and public published-game delivery.
 
 ## Run locally
 From the repository root:
