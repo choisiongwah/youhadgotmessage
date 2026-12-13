@@ -42,10 +42,13 @@ export function validateEditorDraft(config) {
     if (!Number.isFinite(page.scene?.width) || !Number.isFinite(page.scene?.height) || page.scene.width < 1 || page.scene.height < 1) errors.push('Scene dimensions must be positive.');
     if (!page.scene?.asset) errors.push('Upload a background image before saving.');
     if (!Array.isArray(page.targets)) errors.push('Targets must be a list.');
+    for(const layer of page.scene?.layers??[]){if(!layer.id||!layer.asset)errors.push('Each scene layer needs an ID and asset.');if(!Number.isFinite(layer.x??0)||!Number.isFinite(layer.y??0)||!Number.isFinite(layer.depth??0))errors.push('Scene layer position and depth must be numeric.');if(layer.animation&&(!(layer.animation.frameWidth>0)||!(layer.animation.frameHeight>0)||!(layer.animation.frameRate>0)))errors.push('Spritesheet layers need positive frame width, height and frame rate.');}
     const targetIds = new Set();
     for (const target of page.targets ?? []) {
       if (!target.id || targetIds.has(target.id) || !target.name?.trim()) errors.push('Every target needs a unique ID and name.');
       targetIds.add(target.id);
+      const interaction=target.interaction;
+      if(interaction){if(!['container','toggle','inspect','password'].includes(interaction.kind))errors.push('Unsupported interaction type for '+target.name+'.');if(!interaction.id)errors.push('Interactive objects need a stable interaction ID.');if(['container','toggle'].includes(interaction.kind)&&(!Array.isArray(interaction.states)||interaction.states.length!==2))errors.push('Toggle and container interactions need exactly two states.');if(interaction.kind==='inspect'&&(!interaction.modal?.title||!interaction.modal?.body))errors.push('Inspect interactions need a modal heading and message.');if(interaction.kind==='password'&&!interaction.password?.expected)errors.push('Password interactions need an expected passcode.');}
       const area = target.hitArea;
       if (!area || !['rectangle', 'ellipse', 'polygon'].includes(area.type)) errors.push('Each target needs a supported hit area.');
       if (area?.type === 'rectangle' && !(area.width > 0 && area.height > 0)) errors.push('Rectangle hit areas need positive dimensions.');
