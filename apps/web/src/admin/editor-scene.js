@@ -3,216 +3,134 @@ import Phaser from 'phaser';
 export class EditorScene extends Phaser.Scene {
   constructor({ draft, onSelect, onChange, onSelectLayer=()=>{}, onLayerChange=()=>{}, getTool, getSelectedId, getSelectedLayerId=()=>null }) {
     super('EditorScene');
-    Object.assign(this, { draft, onSelect, onChange, onSelectLayer, onLayerChange, getTool, getSelectedId, getSelectedLayerId });
-    this.layerObjects = new Map();
-    this.drag = null;
-    this.graphics = null;
-    this.vertices = [];
+    Object.assign(this,{draft,onSelect,onChange,onSelectLayer,onLayerChange,getTool,getSelectedId,getSelectedLayerId});
+    this.layerObjects=new Map();this.drag=null;this.graphics=null;this.vertices=[];
   }
-
-  preload() {
-    const config=this.draft.pages[0].scene;
-    if(config.asset)this.load.image('editor-background',config.asset);
-    (config.layers??[]).forEach((layer,index)=>{if(layer.asset){if(layer.animation)this.load.spritesheet('editor-layer-'+index,layer.asset,{frameWidth:layer.animation.frameWidth,frameHeight:layer.animation.frameHeight});else this.load.image('editor-layer-'+index,layer.asset);}});
+  preload(){
+    const scene=this.draft.pages[0].scene;
+    if(scene.asset)this.load.image('editor-background',scene.asset);
+    (scene.layers??[]).forEach((layer,i)=>{if(layer.asset){if(layer.animation)this.load.spritesheet('editor-layer-'+i,layer.asset,{frameWidth:layer.animation.frameWidth,frameHeight:layer.animation.frameHeight});else this.load.image('editor-layer-'+i,layer.asset);}});
   }
-
-  create() {
-    this.graphics = this.add.graphics();
-    const config=this.draft.pages[0].scene;
-    if(this.textures.exists('editor-background'))this.add.image(0,0,'editor-background').setOrigin(0).setDisplaySize(config.width,config.height).setDepth(0);
-    (config.layers??[]).forEach((layer,index)=>{if(!this.textures.exists('editor-layer-'+index))return;const image=layer.animation?this.add.sprite(layer.x??0,layer.y??0,'editor-layer-'+index,0).setOrigin(0).setDepth(layer.depth??index+1):this.add.image(layer.x??0,layer.y??0,'editor-layer-'+index).setOrigin(0).setDepth(layer.depth??index+1);image.setScale(layer.scaleX??1,layer.scaleY??1).setRotation(layer.rotation??0).setVisible(layer.visible!==false);if(layer.animation){const key='editor-layer-animation-'+index;if(!this.anims.exists(key))this.anims.create({key,frames:this.anims.generateFrameNumbers('editor-layer-'+index),frameRate:layer.animation.frameRate??8,repeat:layer.animation.repeat??-1});image.play(key);}this.layerObjects.set(layer.id,image);});
-    this.input.on('pointerdown', (pointer) => this.pointerDown(pointer));
-    this.input.on('pointermove', (pointer) => this.pointerMove(pointer));
-    this.input.on('pointerup', (pointer) => this.pointerUp(pointer));
-    this.renderAreas();
-  }
-
-  pointerDown(pointer) {
-    const point = { x: pointer.worldX, y: pointer.worldY };
-    const tool = this.getTool();
-    if (tool === 'polygon') {
-      this.vertices.push(point);
-      this.renderAreas();
-      return;
-    }
-    if (tool !== 'select') {
-      this.drag = { start: point, current: point, tool };
-      return;
-    }
-    const selectedLayer=this.draft.pages[0].scene.layers.find(item=>item.id===this.getSelectedLayerId());
-    const selectedLayerObject=selectedLayer&&this.layerObjects.get(selectedLayer.id);
-    if(selectedLayerObject&&selectedLayerObject.getBounds().contains(point.x,point.y)){
-      this.drag={start:point,current:point,layerId:selectedLayer.id,original:{x:selectedLayer.x??0,y:selectedLayer.y??0},tool:'move-layer'};
-      return;
-    }
-    const selected = this.draft.pages[0].targets.find((item) => item.id === this.getSelectedId());
-    if (selected && nearHandle(selected.hitArea, point)) {
-      this.drag = { start: point, current: point, targetId: selected.id, original: structuredClone(selected.hitArea), tool: 'resize' };
-      return;
-    }
-    const target = [...this.draft.pages[0].targets].reverse().find((item) => hit(item.hitArea, point));
-    this.onSelect(target?.id ?? null);
-    if (target) { this.drag = { start: point, current: point, targetId: target.id, original: structuredClone(target.hitArea), tool: 'move' }; return; }
-    const layer=[...(this.draft.pages[0].scene.layers??[])].reverse().find(item=>item.visible!==false&&this.layerObjects.get(item.id)?.getBounds().contains(point.x,point.y));
-    if(layer){
-      const linkedTarget=this.draft.pages[0].targets.find(item=>item.layerId===layer.id);
-      if(linkedTarget){this.onSelect(linkedTarget.id);return;}
-      this.onSelectLayer(layer.id);
-      this.drag={start:point,current:point,layerId:layer.id,original:{x:layer.x??0,y:layer.y??0},tool:'move-layer'};
-    }
-  }
-
-  pointerMove(pointer) {
-    if (!this.drag) return;
-    this.drag.current = { x: pointer.worldX, y: pointer.worldY };
-    if(this.drag.tool==='move-layer'){const object=this.layerObjects.get(this.drag.layerId);if(object)object.setPosition(this.drag.original.x+this.drag.current.x-this.drag.start.x,this.drag.original.y+this.drag.current.y-this.drag.start.y);}
-    this.renderAreas();
-  }
-
-  pointerUp(pointer) {
-    if (!this.drag) return;
-    const drag = this.drag;
-    this.drag = null;
-    const end = { x: pointer.worldX, y: pointer.worldY };
-    if(drag.tool==='move-layer'){const layer=this.draft.pages[0].scene.layers.find(item=>item.id===drag.layerId);if(layer){this.onLayerChange('before',layer);layer.x=drag.original.x+end.x-drag.start.x;layer.y=drag.original.y+end.y-drag.start.y;this.onLayerChange('after',layer);}this.renderAreas();return;}
-    if (drag.tool === 'move' || drag.tool === 'resize') {
-      const target = this.draft.pages[0].targets.find((item) => item.id === drag.targetId);
-      if (target) {
-        this.onChange();
-        target.hitArea = drag.tool === 'move'
-          ? moveArea(drag.original, end.x - drag.start.x, end.y - drag.start.y)
-          : resizeArea(drag.original, end);
-      }
-      this.renderAreas();
-      return;
-    }
-    const x = Math.min(drag.start.x, end.x);
-    const y = Math.min(drag.start.y, end.y);
-    const width = Math.abs(end.x - drag.start.x);
-    const height = Math.abs(end.y - drag.start.y);
-    if (width < 8 || height < 8) return;
-    const hitArea = drag.tool === 'ellipse'
-      ? { type: 'ellipse', x: (drag.start.x + end.x) / 2, y: (drag.start.y + end.y) / 2, radiusX: width / 2, radiusY: height / 2 }
-      : { type: 'rectangle', x, y, width, height };
-    this.onChange();
-    const id = 'target-' + crypto.randomUUID();
-    this.draft.pages[0].targets.push({ id, name: 'New object', required: true, hitArea });
-    this.onSelect(id);
-    this.renderAreas();
-  }
-
-  finishPolygon() {
-    if (this.vertices.length < 3) return false;
-    this.onChange();
-    const id = 'target-' + crypto.randomUUID();
-    this.draft.pages[0].targets.push({
-      id, name: 'New object', required: true,
-      hitArea: { type: 'polygon', points: this.vertices },
+  create(){
+    this.graphics=this.add.graphics();
+    const scene=this.draft.pages[0].scene;
+    if(this.textures.exists('editor-background'))this.add.image(0,0,'editor-background').setOrigin(0).setDisplaySize(scene.width,scene.height).setDepth(0);
+    (scene.layers??[]).forEach((layer,i)=>{
+      if(!this.textures.exists('editor-layer-'+i))return;
+      const object=layer.animation?this.add.sprite(layer.x??0,layer.y??0,'editor-layer-'+i,0).setOrigin(0).setDepth(layer.depth??i+1):this.add.image(layer.x??0,layer.y??0,'editor-layer-'+i).setOrigin(0).setDepth(layer.depth??i+1);
+      object.setScale(layer.scaleX??1,layer.scaleY??1).setRotation(layer.rotation??0).setVisible(layer.visible!==false);
+      if(layer.animation){const key='editor-layer-animation-'+i;if(!this.anims.exists(key))this.anims.create({key,frames:this.anims.generateFrameNumbers('editor-layer-'+i),frameRate:layer.animation.frameRate??8,repeat:layer.animation.repeat??-1});object.play(key);}
+      this.layerObjects.set(layer.id,object);
     });
-    this.vertices = [];
-    this.onSelect(id);
-    this.renderAreas();
-    return true;
-  }
-
-  focusTarget(id) {
-    const target = this.draft.pages[0].targets.find(item => item.id === id);
-    if (!target) return;
-    const bounds = areaBounds(target.hitArea);
-    const centerX = (bounds.left + bounds.right) / 2;
-    const centerY = (bounds.top + bounds.bottom) / 2;
-    const areaWidth = Math.max(1, bounds.right - bounds.left);
-    const areaHeight = Math.max(1, bounds.bottom - bounds.top);
-    const fitZoom = Math.min(this.scale.width / (areaWidth * 3), this.scale.height / (areaHeight * 3));
-    this.cameras.main.setZoom(Phaser.Math.Clamp(fitZoom, 0.7, 2.2));
-    this.cameras.main.centerOn(centerX, centerY);
+    this.input.on('pointerdown',p=>this.pointerDown(p));
+    this.input.on('pointermove',p=>this.pointerMove(p));
+    this.input.on('pointerup',p=>this.pointerUp(p));
+    this.input.on('pointerupoutside',p=>this.pointerUp(p));
     this.renderAreas();
   }
-
-  renderAreas() {
-    if (!this.graphics) return;
-    const g = this.graphics;
-    g.clear();
-    const selectedLayer=this.draft.pages[0].scene.layers.find(layer=>layer.id===this.getSelectedLayerId());
-    if(selectedLayer){const object=this.layerObjects.get(selectedLayer.id);if(object&&selectedLayer.visible!==false){const bounds=object.getBounds();g.lineStyle(3,0x72b7ff,0.95);g.strokeRect(bounds.x,bounds.y,bounds.width,bounds.height);}}
-    for (const target of this.draft.pages[0].targets) {
-      const selected = target.id === this.getSelectedId();
-      g.lineStyle(selected ? 6 : 2, selected ? 0xffd166 : 0x40c8a4, 1);
-      g.fillStyle(selected ? 0xffb44a : 0x40c8a4, selected ? 0.32 : 0.12);
-      drawArea(g, target.hitArea);
-      if (selected && target.hitArea.type === 'polygon') {
-        for (const point of target.hitArea.points) {
-          g.fillStyle(0xfff0b3, 1); g.fillCircle(point.x, point.y, 9);
-          g.lineStyle(2, 0x6b4428, 1); g.strokeCircle(point.x, point.y, 9);
-        }
-      }
-      if (this.drag?.targetId === target.id) {
-        const preview = this.drag.tool === 'move'
-          ? moveArea(this.drag.original, this.drag.current.x - this.drag.start.x, this.drag.current.y - this.drag.start.y)
-          : this.drag.tool === 'resize' ? resizeArea(this.drag.original, this.drag.current) : null;
-        if (preview) { g.lineStyle(3, 0xffb44a, 0.9); drawArea(g, preview); }
-      }
-      if (selected) {
-        const bounds = areaBounds(target.hitArea);
-        g.fillStyle(0xffc36b, 1);
-        g.fillCircle(bounds.right, bounds.bottom, 8);
-        g.lineStyle(1, 0x33271b, 1);
-        g.strokeCircle(bounds.right, bounds.bottom, 8);
+  pointerDown(pointer){
+    const point={x:pointer.worldX,y:pointer.worldY},tool=this.getTool();
+    if(tool==='polygon'){this.vertices.push(point);this.renderAreas();return;}
+    if(tool!=='select'){this.drag={start:point,current:point,tool};return;}
+    const selected=this.draft.pages[0].targets.find(t=>t.id===this.getSelectedId());
+    if(selected){
+      const vertex=selected.hitArea.type==='polygon'?nearVertex(selected.hitArea,point):null;
+      const handle=resizeHandle(selected.hitArea,point);
+      if(vertex!==null){this.drag={kind:'target',mode:'vertex',start:point,current:point,targetId:selected.id,vertex,original:structuredClone(selected.hitArea)};return;}
+      if(handle){this.drag={kind:'target',mode:'resize',handle,start:point,current:point,targetId:selected.id,original:structuredClone(selected.hitArea)};return;}
+      if(hit(selected.hitArea,point)){this.drag={kind:'target',mode:'move',start:point,current:point,targetId:selected.id,original:structuredClone(selected.hitArea)};return;}
+    }
+    const target=[...this.draft.pages[0].targets].reverse().find(t=>hit(t.hitArea,point));
+    if(target){this.onSelect(target.id);this.drag={kind:'target',mode:'move',start:point,current:point,targetId:target.id,original:structuredClone(target.hitArea)};return;}
+    const layers=this.draft.pages[0].scene.layers??[];
+    const selectedLayer=layers.find(l=>l.id===this.getSelectedLayerId());
+    const selectedObject=selectedLayer&&this.layerObjects.get(selectedLayer.id);
+    if(selectedLayer&&selectedObject){
+      const handle=resizeHandleFromBounds(selectedObject.getBounds(),point);
+      if(handle){this.drag={kind:'layer',mode:'resize',handle,start:point,current:point,layerId:selectedLayer.id,original:{x:selectedLayer.x??0,y:selectedLayer.y??0,scaleX:selectedLayer.scaleX??1,scaleY:selectedLayer.scaleY??1,bounds:selectedObject.getBounds()}};return;}
+      if(selectedObject.getBounds().contains(point.x,point.y)){this.drag={kind:'layer',mode:'move',start:point,current:point,layerId:selectedLayer.id,original:{x:selectedLayer.x??0,y:selectedLayer.y??0}};return;}
+    }
+    const layer=[...layers].reverse().find(l=>l.visible!==false&&this.layerObjects.get(l.id)?.getBounds().contains(point.x,point.y));
+    if(layer){
+      const linked=this.draft.pages[0].targets.find(t=>t.layerId===layer.id);
+      if(linked){this.onSelect(linked.id);if(hit(linked.hitArea,point))this.drag={kind:'target',mode:'move',start:point,current:point,targetId:linked.id,original:structuredClone(linked.hitArea)};return;}
+      this.onSelectLayer(layer.id);this.drag={kind:'layer',mode:'move',start:point,current:point,layerId:layer.id,original:{x:layer.x??0,y:layer.y??0}};
+      return;
+    }
+    this.onSelect(null);this.onSelectLayer(null);
+  }
+  pointerMove(pointer){
+    if(!this.drag)return;
+    this.drag.current={x:pointer.worldX,y:pointer.worldY};
+    const dx=this.drag.current.x-this.drag.start.x,dy=this.drag.current.y-this.drag.start.y;
+    if(this.drag.kind==='layer'){
+      const layer=this.draft.pages[0].scene.layers.find(l=>l.id===this.drag.layerId),object=this.layerObjects.get(this.drag.layerId);
+      if(!layer||!object)return;
+      if(this.drag.mode==='move')object.setPosition(this.drag.original.x+dx,this.drag.original.y+dy);
+      else resizeLayerObject(object,this.drag.original,this.drag.handle,this.drag.current);
+    }
+    this.renderAreas();
+  }
+  pointerUp(pointer){
+    if(!this.drag)return;
+    const drag=this.drag;this.drag=null;const end={x:pointer.worldX,y:pointer.worldY};
+    const dx=end.x-drag.start.x,dy=end.y-drag.start.y;
+    if(drag.kind==='target'){
+      const target=this.draft.pages[0].targets.find(t=>t.id===drag.targetId);
+      if(target){this.onChange();if(drag.mode==='move')target.hitArea=moveArea(drag.original,dx,dy);else if(drag.mode==='vertex'){const points=[...drag.original.points];points[drag.vertex]={x:end.x,y:end.y};target.hitArea={...drag.original,points};}else target.hitArea=resizeAreaFromHandle(drag.original,drag.handle,end);}
+    }else if(drag.kind==='layer'){
+      const layer=this.draft.pages[0].scene.layers.find(l=>l.id===drag.layerId),object=this.layerObjects.get(drag.layerId);
+      if(layer&&object){this.onLayerChange('before',layer);if(drag.mode==='move'){layer.x=drag.original.x+dx;layer.y=drag.original.y+dy;}else{const sx=object.scaleX,sy=object.scaleY;layer.scaleX=sx;layer.scaleY=sy;}this.onLayerChange('after',layer);}
+    }else{
+      const x=Math.min(drag.start.x,end.x),y=Math.min(drag.start.y,end.y),w=Math.abs(dx),h=Math.abs(dy);
+      if(w>=8&&h>=8){const hitArea=drag.tool==='ellipse'?{type:'ellipse',x:(drag.start.x+end.x)/2,y:(drag.start.y+end.y)/2,radiusX:w/2,radiusY:h/2}:{type:'rectangle',x,y,width:w,height:h};this.onChange();const id='target-'+crypto.randomUUID();this.draft.pages[0].targets.push({id,name:'New object',required:true,hitArea});this.onSelect(id);}
+    }
+    this.renderAreas();
+  }
+  finishPolygon(){
+    if(this.vertices.length<3)return false;
+    this.onChange();const id='target-'+crypto.randomUUID();
+    this.draft.pages[0].targets.push({id,name:'New object',required:true,hitArea:{type:'polygon',points:this.vertices}});
+    this.vertices=[];this.onSelect(id);this.renderAreas();return true;
+  }
+  focusTarget(id){
+    const target=this.draft.pages[0].targets.find(t=>t.id===id);if(!target)return;
+    const b=areaBounds(target.hitArea),w=Math.max(1,b.right-b.left),h=Math.max(1,b.bottom-b.top);
+    this.cameras.main.setZoom(Phaser.Math.Clamp(Math.min(this.scale.width/(w*3),this.scale.height/(h*3)),.7,2.2));
+    this.cameras.main.centerOn((b.left+b.right)/2,(b.top+b.bottom)/2);this.renderAreas();
+  }
+  renderAreas(){
+    if(!this.graphics)return;const g=this.graphics;g.clear();
+    const selectedLayer=this.draft.pages[0].scene.layers.find(l=>l.id===this.getSelectedLayerId());
+    if(selectedLayer){const obj=this.layerObjects.get(selectedLayer.id);if(obj&&selectedLayer.visible!==false){const b=obj.getBounds();drawSelectionBox(g,b,0x72b7ff);}}
+    for(const target of this.draft.pages[0].targets){
+      const selected=target.id===this.getSelectedId();
+      g.lineStyle(selected?5:1.5,selected?0xffd166:0x38b99a,selected?1:.38);
+      g.fillStyle(selected?0xffb44a:0x40c8a4,selected?.2:.035);drawArea(g,target.hitArea);
+      if(selected){
+        const b=areaBounds(target.hitArea);drawSelectionBox(g,b,0xffd166);
+        if(target.hitArea.type==='polygon')for(const p of target.hitArea.points)drawHandle(g,p.x,p.y,0xfff0b3);
       }
     }
-    if (this.drag && this.drag.tool !== 'move' && this.drag.tool !== 'resize') {
-      const a = this.drag.start, b = this.drag.current ?? a;
-      g.lineStyle(2, 0xf2bd63, 1);
-      if (this.drag.tool === 'ellipse') g.strokeEllipse((a.x + b.x) / 2, (a.y + b.y) / 2, Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-      else g.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+    if(this.drag?.kind==='target'){
+      const a=this.drag.original,d=this.drag.current,dx=d.x-this.drag.start.x,dy=d.y-this.drag.start.y;
+      const preview=this.drag.mode==='move'?moveArea(a,dx,dy):this.drag.mode==='vertex'?{...a,points:a.points.map((p,i)=>i===this.drag.vertex?d:p)}:resizeAreaFromHandle(a,this.drag.handle,d);
+      g.lineStyle(3,0xffffff,.95);drawArea(g,preview);
     }
-    if (this.vertices.length) {
-      g.lineStyle(2, 0xffb44a, 1);
-      g.beginPath(); g.moveTo(this.vertices[0].x, this.vertices[0].y);
-      for (const point of this.vertices.slice(1)) g.lineTo(point.x, point.y);
-      g.strokePath();
-      for (const point of this.vertices) g.fillCircle(point.x, point.y, 5);
-    }
+    if(this.drag?.kind==='layer'){const obj=this.layerObjects.get(this.drag.layerId);if(obj)drawSelectionBox(g,obj.getBounds(),0x72b7ff);}
+    if(this.drag&&this.drag.kind==='draw'){const a=this.drag.start,b=this.drag.current;g.lineStyle(2,0xf2bd63,1);g.strokeRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(a.x-b.x),Math.abs(a.y-b.y));}
+    if(this.vertices.length){g.lineStyle(2,0xffb44a,1);g.beginPath();g.moveTo(this.vertices[0].x,this.vertices[0].y);for(const p of this.vertices.slice(1))g.lineTo(p.x,p.y);g.strokePath();for(const p of this.vertices)drawHandle(g,p.x,p.y,0xffb44a);}
   }
 }
-
-function areaBounds(area) {
-  if (area.type === 'rectangle') return { left: area.x, top: area.y, right: area.x + area.width, bottom: area.y + area.height };
-  if (area.type === 'ellipse') return { left: area.x - area.radiusX, top: area.y - area.radiusY, right: area.x + area.radiusX, bottom: area.y + area.radiusY };
-  const xs = area.points.map((point) => point.x), ys = area.points.map((point) => point.y);
-  return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
-}
-function nearHandle(area, point) {
-  const bounds = areaBounds(area);
-  return Math.hypot(point.x - bounds.right, point.y - bounds.bottom) <= 18;
-}
-function drawArea(g, area) {
-  if (area.type === 'rectangle') { g.fillRect(area.x, area.y, area.width, area.height); g.strokeRect(area.x, area.y, area.width, area.height); }
-  if (area.type === 'ellipse') { g.fillEllipse(area.x, area.y, area.radiusX * 2, area.radiusY * 2); g.strokeEllipse(area.x, area.y, area.radiusX * 2, area.radiusY * 2); }
-  if (area.type === 'polygon' && area.points.length) {
-    g.beginPath(); g.moveTo(area.points[0].x, area.points[0].y);
-    for (const point of area.points.slice(1)) g.lineTo(point.x, point.y);
-    g.closePath(); g.fillPath(); g.strokePath();
-  }
-}
-function hit(area, point) {
-  if (area.type === 'rectangle') return point.x >= area.x && point.x <= area.x + area.width && point.y >= area.y && point.y <= area.y + area.height;
-  if (area.type === 'ellipse') return ((point.x - area.x) / area.radiusX) ** 2 + ((point.y - area.y) / area.radiusY) ** 2 <= 1;
-  let inside = false;
-  for (let i = 0, j = area.points.length - 1; i < area.points.length; j = i++) {
-    const a = area.points[i], b = area.points[j];
-    if (((a.y > point.y) !== (b.y > point.y)) && point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
-  }
-  return inside;
-}
-function moveArea(area, dx, dy) {
-  if (area.type === 'polygon') return { ...area, points: area.points.map((point) => ({ x: point.x + dx, y: point.y + dy })) };
-  return { ...area, x: area.x + dx, y: area.y + dy };
-}
-function resizeArea(area, end) {
-  if (area.type === 'rectangle') return { ...area, width: Math.max(8, end.x - area.x), height: Math.max(8, end.y - area.y) };
-  if (area.type === 'ellipse') return { ...area, radiusX: Math.max(4, end.x - area.x), radiusY: Math.max(4, end.y - area.y) };
-  const bounds = areaBounds(area), width = Math.max(8, end.x - bounds.left), height = Math.max(8, end.y - bounds.top);
-  const sx = width / Math.max(1, bounds.right - bounds.left), sy = height / Math.max(1, bounds.bottom - bounds.top);
-  return { ...area, points: area.points.map((point) => ({ x: bounds.left + (point.x - bounds.left) * sx, y: bounds.top + (point.y - bounds.top) * sy })) };
-}
+function areaBounds(a){if(a.type==='rectangle')return{left:a.x,top:a.y,right:a.x+a.width,bottom:a.y+a.height};if(a.type==='ellipse')return{left:a.x-a.radiusX,top:a.y-a.radiusY,right:a.x+a.radiusX,bottom:a.y+a.radiusY};const xs=a.points.map(p=>p.x),ys=a.points.map(p=>p.y);return{left:Math.min(...xs),top:Math.min(...ys),right:Math.max(...xs),bottom:Math.max(...ys)};}
+function hit(a,p){if(a.type==='rectangle')return p.x>=a.x&&p.x<=a.x+a.width&&p.y>=a.y&&p.y<=a.y+a.height;if(a.type==='ellipse')return((p.x-a.x)/a.radiusX)**2+((p.y-a.y)/a.radiusY)**2<=1;let inside=false;for(let i=0,j=a.points.length-1;i<a.points.length;j=i++){const x=a.points[i],y=a.points[j];if((x.y>p.y)!==(y.y>p.y)&&p.x<(y.x-x.x)*(p.y-x.y)/(y.y-x.y)+x.x)inside=!inside;}return inside;}
+function moveArea(a,dx,dy){return a.type==='polygon'?{...a,points:a.points.map(p=>({x:p.x+dx,y:p.y+dy}))}:{...a,x:a.x+dx,y:a.y+dy};}
+function nearVertex(a,p){const i=a.points.findIndex(v=>Math.hypot(v.x-p.x,v.y-p.y)<=14);return i<0?null:i;}
+function handles(b){const cx=(b.left+b.right)/2,cy=(b.top+b.bottom)/2;return{nw:{x:b.left,y:b.top},n:{x:cx,y:b.top},ne:{x:b.right,y:b.top},e:{x:b.right,y:cy},se:{x:b.right,y:b.bottom},s:{x:cx,y:b.bottom},sw:{x:b.left,y:b.bottom},w:{x:b.left,y:cy}};}
+function resizeHandle(a,p){return resizeHandleFromBounds(areaBounds(a),p);}
+function resizeHandleFromBounds(b,p){for(const [name,v] of Object.entries(handles(b)))if(Math.hypot(v.x-p.x,v.y-p.y)<=15)return name;return null;}
+function resizeAreaFromHandle(a,name,p){const b=areaBounds(a),h=handles(b),v=h[name];let left=b.left,right=b.right,top=b.top,bottom=b.bottom;if(name.includes('w'))left=p.x;if(name.includes('e'))right=p.x;if(name.includes('n'))top=p.y;if(name.includes('s'))bottom=p.y;const width=Math.max(8,right-left),height=Math.max(8,bottom-top),sx=width/Math.max(1,b.right-b.left),sy=height/Math.max(1,b.bottom-b.top);const nx=name.includes('w')?b.right-width:b.left,ny=name.includes('n')?b.bottom-height:b.top;if(a.type==='polygon')return{...a,points:a.points.map(q=>({x:nx+(q.x-b.left)*sx,y:ny+(q.y-b.top)*sy}))};if(a.type==='ellipse')return{...a,x:(nx+nx+width)/2,y:(ny+ny+height)/2,radiusX:width/2,radiusY:height/2};return{...a,x:nx,y:ny,width,height};}
+function drawArea(g,a){if(a.type==='rectangle'){g.fillRect(a.x,a.y,a.width,a.height);g.strokeRect(a.x,a.y,a.width,a.height);}else if(a.type==='ellipse'){g.fillEllipse(a.x,a.y,a.radiusX*2,a.radiusY*2);g.strokeEllipse(a.x,a.y,a.radiusX*2,a.radiusY*2);}else if(a.type==='polygon'&&a.points.length){g.beginPath();g.moveTo(a.points[0].x,a.points[0].y);for(const p of a.points.slice(1))g.lineTo(p.x,p.y);g.closePath();g.fillPath();g.strokePath();}}
+function drawHandle(g,x,y,color){g.fillStyle(0xffffff,1);g.fillCircle(x,y,9);g.lineStyle(3,color,1);g.strokeCircle(x,y,9);}
+function drawSelectionBox(g,b,color){g.lineStyle(2,color,.95);g.strokeRect(b.left,b.top,b.right-b.left,b.bottom-b.top);for(const p of Object.values(handles(b)))drawHandle(g,p.x,p.y,color);}
+function resizeLayerObject(obj,original,handle,p){const b=original.bounds,h=handles(b),anchor=h[opposite(handle)],start=h[handle];const sx=Math.max(.05,Math.abs((p.x-anchor.x)/(start.x-anchor.x||1))),sy=Math.max(.05,Math.abs((p.y-anchor.y)/(start.y-anchor.y||1)));obj.setScale(original.scaleX*sx,original.scaleY*sy);}
