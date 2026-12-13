@@ -3,11 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": {
-    ".": "./src/index.js"
-  },
+  "exports": { ".": "./src/index.js", "./game-config": "./src/game-config.js", "./hit-area": "./src/hit-area.js" },
   "scripts": {
-    "build": "node --check src/index.js",
+    "build": "node --check src/index.js && node --check src/game-config.js && node --check src/hit-area.js",
     "test": "node --test",
     "test:unit": "node --test",
     "lint": "prettier --check ."
