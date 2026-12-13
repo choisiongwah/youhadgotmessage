@@ -119,7 +119,7 @@ export class PlayerScene extends Phaser.Scene {
     note.lineStyle(3,0x8c7659,1);note.lineBetween(14,20,90,20);note.lineBetween(14,34,85,34);note.lineBetween(14,48,70,48);
     this.letterVisual.add(note);this.letterVisual.setVisible(false);
 
-    this.finalTokenVisual=this.add.container(750,1080).setDepth(48);
+    this.finalTokenVisual=this.add.container(770,900).setDepth(48);
     const token=this.add.graphics();
     token.fillStyle(0xf0ca69,1);token.fillPoints([{x:0,y:-28},{x:9,y:-9},{x:29,y:0},{x:9,y:9},{x:0,y:29},{x:-9,y:9},{x:-29,y:0},{x:-9,y:-9}],true);
     token.lineStyle(5,0x9e773a,1);token.strokeCircle(0,0,23);
