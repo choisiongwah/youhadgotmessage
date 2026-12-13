@@ -346,7 +346,7 @@ export function seedDemoGame(db) {
       const umbrella = saved.targets.find(item => item.id === 'umbrella');
       const key = saved.targets.find(item => item.id === 'brass-key');
       let changed = false;
-      if (umbrella?.hitArea?.type === 'polygon' && umbrella.hitArea.points?.length === 4 && umbrella.hitArea.points[0].x === 706 && umbrella.hitArea.points[0].y === 365) {
+      if (umbrella?.hitArea?.type === 'polygon' && JSON.stringify(umbrella.hitArea.points) === JSON.stringify([{x:706,y:365},{x:780,y:365},{x:808,y:500},{x:681,y:500}])) {
         umbrella.hitArea = demoPage.targets.find(item => item.id === 'umbrella').hitArea; changed = true;
       }
       if (key?.hitArea?.type === 'rectangle' && key.hitArea.x === 695 && key.hitArea.y === 525 && key.hitArea.width === 105 && key.hitArea.height === 60) {
