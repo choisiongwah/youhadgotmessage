@@ -8,7 +8,7 @@ import { createEditorRepository, validateEditorDraft } from './editor-data.js';
 import { createAdminAuth } from './admin-auth.js';
 import { randomUUID, createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { resolveAssetStorage } from './asset-storage.js';
 
 export function createApp({ config, db }) {
   const app = express();
@@ -88,13 +88,15 @@ export function createApp({ config, db }) {
       'font/woff2': () => buffer.toString('ascii', 0, 4) === 'wOF2'
     };
     if (!buffer.length || buffer.length > 12 * 1024 * 1024 || !signatures[mimeType]()) return response.status(400).json({ error: 'File signature is invalid or file exceeds 12 MB.' });
-    const storageName = randomUUID() + '.' + allowed[mimeType];
+    const filename = randomUUID() + '.' + allowed[mimeType];
+    const storage = resolveAssetStorage(assetDirectory, { gameId, pageId, folder, filename });
+    const { storageName, absolutePath, url } = storage;
     const assetId = randomUUID();
     const checksum = createHash('sha256').update(buffer).digest('hex');
-    writeFileSync(join(assetDirectory, storageName), buffer, { flag: 'wx' });
+    writeFileSync(absolutePath, buffer, { flag: 'wx' });
     db.prepare('INSERT INTO assets (id, original_name, storage_name, mime_type, byte_size, sha256, game_id, page_id, folder, asset_kind, metadata_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(assetId, String(originalName).slice(0, 180), storageName, mimeType, buffer.length, checksum, gameId, folder === 'shared' ? null : pageId, folder, assetKind, JSON.stringify(metadata));
-    response.status(201).json({ id: assetId, asset: '/uploads/' + storageName, mimeType, size: buffer.length, sha256: checksum, gameId, pageId: folder === 'shared' ? null : pageId, folder, assetKind, metadata });
+    response.status(201).json({ id: assetId, asset: url, mimeType, size: buffer.length, sha256: checksum, gameId, pageId: folder === 'shared' ? null : pageId, folder, assetKind, metadata });
 
   });
 
