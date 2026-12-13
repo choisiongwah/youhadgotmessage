@@ -14,7 +14,7 @@ export function resolveAssetStorage(assetDirectory, { gameId, pageId = null, fol
   if (folder !== 'shared' && (typeof pageId !== 'string' || !GAME_OR_PAGE_ID.test(pageId))) {
     throw new TypeError('A valid page id is required for page assets.');
   }
-  if (typeof filename !== 'string' || filename !== filename.split(/[\\/]/).pop() || !/^[a-f0-9-]+\\.[a-z0-9]+$/i.test(filename)) {
+  if (typeof filename !== 'string' || filename !== filename.split(/[\\/]/).pop() || !/^[a-f0-9-]+\.[a-z0-9]+$/i.test(filename)) {
     throw new TypeError('Invalid asset filename.');
   }
 
