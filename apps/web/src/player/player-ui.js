@@ -1,14 +1,15 @@
 export function renderPlayerShell(root, game, options = {}) {
+  const requiredTargets = game.page.targets.filter(target => target.required !== false);
   root.innerHTML = `
     <div class="player">
       <header class="topbar">
         <div class="brand-mark" aria-hidden="true">Y</div>
         <div class="brand-copy"><span class="eyebrow">A hidden-object adventure</span><h1>${escapeHtml(game.title)}</h1></div>
-        <span class="level-pill">PAGE ${String((game.pages ?? []).findIndex((item) => item.id === game.page.id) + 1 || 1).padStart(2, '0')}</span>
+        <span class="level-pill">PAGE ${String((game.pages ?? []).findIndex(item => item.id === game.page.id) + 1 || 1).padStart(2, '0')}</span>
       </header>
-      <section class="intro"><p class="eyebrow">Look closely</p><h2>Find the little things</h2><p>Find all ${game.page.targets.filter((target) => target.required !== false).length} hidden objects on this page.</p></section>
+      <section class="intro"><p class="eyebrow">Look closely</p><h2>Find the little things</h2><p>Find all ${requiredTargets.length} hidden objects on this page.</p></section>
       <section class="target-panel" aria-label="Objects to find">
-        <div class="target-heading"><strong>Find these</strong><span id="progress-label">0 of ${game.page.targets.filter((target) => target.required !== false).length} found</span></div>
+        <div class="target-heading"><strong>Find these</strong><span id="progress-label">0 of ${requiredTargets.length} found</span></div>
         <div id="target-list" class="target-list"></div>
       </section>
       <section class="scene-section" aria-label="Hidden object scene">
@@ -18,11 +19,12 @@ export function renderPlayerShell(root, game, options = {}) {
           </div>
         </div>
         <div class="scene-tools"><span id="scene-status" class="scene-status" role="status" aria-live="polite">Tap an object when you spot it.</span>
-          <div class="zoom-tools"><button id="zoom-out" aria-label="Zoom out">−</button><button id="reset-view" aria-label="Reset view">Fit</button><button id="zoom-in" aria-label="Zoom in">+</button></div>
+          <div class="player-actions"><div class="zoom-tools"><button id="zoom-out" aria-label="Zoom out">−</button><button id="reset-view" aria-label="Reset view">Fit</button><button id="zoom-in" aria-label="Zoom in">+</button></div><button id="replay-button" class="replay-button" type="button">↻ Replay</button></div>
         </div>
       </section>
       <footer class="player-footer"><span>Take your time. There is no timer.</span><span>Made for curious eyes</span></footer>
-      <div id="interaction-dialog" class="interaction-dialog hidden" role="dialog" aria-modal="true"><div class="interaction-card"><button id="interaction-close" class="interaction-close" aria-label="Close">×</button><div id="interaction-content"></div></div></div><div id="finish-screen" class="finish-screen hidden" role="dialog" aria-modal="true"><div class="finish-card"><span class="completion-sparkle">✦</span><p class="eyebrow">Adventure complete</p><h2>You found everything!</h2><p>Every little detail has been discovered. Well done.</p><button id="play-again" class="primary-button">Play again</button></div></div>
+      <div id="interaction-dialog" class="interaction-dialog hidden" role="dialog" aria-modal="true"><div class="interaction-card"><button id="interaction-close" class="interaction-close" aria-label="Close">×</button><div id="interaction-content"></div></div></div>
+      <div id="finish-screen" class="finish-screen hidden" role="dialog" aria-modal="true"><div class="finish-card"><span class="completion-sparkle">✦</span><p class="eyebrow">Adventure complete</p><h2>You found everything!</h2><p>Every little detail has been discovered. Well done.</p><button id="play-again" class="primary-button">Play again</button></div></div>
     </div>`;
 
   const list = root.querySelector('#target-list');
@@ -30,63 +32,78 @@ export function renderPlayerShell(root, game, options = {}) {
   const progress = root.querySelector('#progress-label');
   const completion = root.querySelector('#completion');
   const finish = root.querySelector('#finish-screen');
-  const targets = game.page.targets.filter((target) => target.required !== false);
   const found = new Set(options.initialFoundIds ?? []);
   let scene = null;
   let progressSavePromise = Promise.resolve();
-  const dialog=root.querySelector('#interaction-dialog');
-  root.querySelector('#interaction-close').addEventListener('click',()=>dialog.classList.add('hidden'));
+  const dialog = root.querySelector('#interaction-dialog');
+  root.querySelector('#interaction-close').addEventListener('click', () => dialog.classList.add('hidden'));
 
-  list.innerHTML = targets.map((target) => {
+  list.innerHTML = requiredTargets.map(target => {
     const bounds = thumbnailBounds(target.hitArea);
     const scale = Math.min(38 / Math.max(1, bounds.width), 38 / Math.max(1, bounds.height));
-    const scene = game.page.scene;
-    const image = scene.asset ? 'background-image:url(' + escapeHtml(JSON.stringify(scene.asset)) + ');background-size:' + (scene.width * scale) + 'px ' + (scene.height * scale) + 'px;background-position:' + (22 - bounds.centerX * scale) + 'px ' + (22 - bounds.centerY * scale) + 'px' : '';
+    const pageScene = game.page.scene;
+    const image = pageScene.asset ? 'background-image:url(' + escapeHtml(pageScene.asset) + ');background-size:' + (pageScene.width * scale) + 'px ' + (pageScene.height * scale) + 'px;background-position:' + (22 - bounds.centerX * scale) + 'px ' + (22 - bounds.centerY * scale) + 'px' : '';
     return '<div class="target-chip" data-target="' + escapeHtml(target.id) + '"><span class="target-thumb" style="' + image + '" aria-hidden="true"></span><span>' + escapeHtml(target.name) + '</span></div>';
   }).join('');
 
   function updateProgress() {
-    progress.textContent = found.size + ' of ' + targets.length + ' found';
-    for (const chip of list.querySelectorAll('.target-chip')) chip.classList.toggle('found', found.has(chip.dataset.target));
+    progress.textContent = found.size + ' of ' + requiredTargets.length + ' found';
+    for (const chip of list.querySelectorAll('.target-chip')) {
+      const isFound = found.has(chip.dataset.target);
+      chip.classList.toggle('found', isFound);
+      chip.setAttribute('aria-label', chip.querySelector('span:last-child').textContent + (isFound ? ' found' : ' to find'));
+    }
   }
 
   updateProgress();
-  if (found.size === targets.length && targets.length > 0) completion.classList.remove('hidden');
-
+  if (found.size === requiredTargets.length && requiredTargets.length > 0) completion.classList.remove('hidden');
   root.querySelector('#zoom-in').addEventListener('click', () => scene?.zoomBy(1.2));
   root.querySelector('#zoom-out').addEventListener('click', () => scene?.zoomBy(1 / 1.2));
   root.querySelector('#reset-view').addEventListener('click', () => scene?.resetView());
+
+  const replay = async () => {
+    const button = root.querySelector('#replay-button');
+    button.disabled = true;
+    try {
+      await progressSavePromise;
+      await options.onReplay?.();
+      window.location.reload();
+    } catch (error) {
+      status.textContent = 'Could not restart. Please try again.';
+      button.disabled = false;
+    }
+  };
+  root.querySelector('#replay-button').addEventListener('click', replay);
+  root.querySelector('#play-again').addEventListener('click', replay);
+
   root.querySelector('#next-button').addEventListener('click', async () => {
     const button = root.querySelector('#next-button');
     button.disabled = true;
     try {
       await progressSavePromise;
       const result = await options.onNext?.();
-      if (result && !result.completed) {
-        window.location.reload();
-        return;
-      }
+      if (result && !result.completed) { window.location.reload(); return; }
       completion.classList.add('hidden');
       finish.classList.remove('hidden');
-    } catch (error) {
+    } catch {
       status.textContent = 'Could not continue. Please try again.';
       button.disabled = false;
     }
   });
-  root.querySelector('#play-again').addEventListener('click', () => window.location.reload());
 
   return {
     setScene(value) { scene = value; },
     onFound(target) {
       found.add(target.id);
+      scene?.hideFoundTarget(target.id);
       updateProgress();
       status.textContent = 'Found: ' + target.name + '!';
       status.classList.remove('miss');
       status.classList.add('success');
-      const completed = found.size === targets.length;
-      progressSavePromise = Promise.resolve(options.onProgress?.([...found], completed)).catch((error) => {
+      const completed = found.size === requiredTargets.length;
+      progressSavePromise = Promise.resolve(options.onProgress?.([...found], completed)).catch(() => {
         status.textContent = 'Progress could not be saved. Check your connection.';
-        throw error;
+        throw new Error('Progress save failed');
       });
       if (completed) completion.classList.remove('hidden');
     },
@@ -96,13 +113,22 @@ export function renderPlayerShell(root, game, options = {}) {
       status.classList.add('miss');
     },
     setStatus(message) { status.textContent = message; },
-    onInteraction(event, scene) {
-      const content=root.querySelector('#interaction-content');
-      if(event.type==='inspect'){content.innerHTML='<p class="eyebrow">A closer look</p><h2>'+escapeHtml(event.modal.title??'')+'</h2><p>'+escapeHtml(event.modal.body??'')+'</p>';dialog.classList.remove('hidden');}
-      else if(event.type==='password'){content.innerHTML='<p class="eyebrow">Locked</p><h2>'+escapeHtml(event.target.name)+'</h2><p>Enter the code to unlock it.</p><form id="safe-form"><input name="code" inputmode="numeric" autocomplete="off" aria-label="Passcode" required><button class="primary-button">Unlock</button><p id="safe-error" role="status"></p></form>';dialog.classList.remove('hidden');content.querySelector('#safe-form').addEventListener('submit',e=>{e.preventDefault();const ok=scene.submitPassword(event.target.id,new FormData(e.currentTarget).get('code'));if(!ok)content.querySelector('#safe-error').textContent=event.password.failureMessage??'Incorrect code.';});}
-      else if(event.type==='blocked')status.textContent=event.message;
-      else if(event.type==='changed')status.textContent=event.target.name+' changed.';
-      else if(event.type==='password-success'){status.textContent='Unlocked!';dialog.classList.add('hidden');}
+    onInteraction(event, sceneInstance) {
+      const content = root.querySelector('#interaction-content');
+      if (event.type === 'inspect') {
+        content.innerHTML = '<p class="eyebrow">A closer look</p><h2>' + escapeHtml(event.modal.title ?? '') + '</h2><p>' + escapeHtml(event.modal.body ?? '') + '</p>';
+        dialog.classList.remove('hidden');
+      } else if (event.type === 'password') {
+        content.innerHTML = '<p class="eyebrow">Locked</p><h2>' + escapeHtml(event.target.name) + '</h2><p>Enter the code to unlock it.</p><form id="safe-form"><input name="code" inputmode="numeric" autocomplete="off" aria-label="Passcode" required><button class="primary-button">Unlock</button><p id="safe-error" role="status"></p></form>';
+        dialog.classList.remove('hidden');
+        content.querySelector('#safe-form').addEventListener('submit', eventSubmit => {
+          eventSubmit.preventDefault();
+          const ok = sceneInstance.submitPassword(event.target.id, new FormData(eventSubmit.currentTarget).get('code'));
+          if (!ok) content.querySelector('#safe-error').textContent = event.password.failureMessage ?? 'Incorrect code.';
+        });
+      } else if (event.type === 'blocked') status.textContent = event.message;
+      else if (event.type === 'changed') status.textContent = event.target.name + ' changed.';
+      else if (event.type === 'password-success') { status.textContent = 'Unlocked!'; dialog.classList.add('hidden'); }
     },
   };
 }
@@ -116,7 +142,5 @@ function thumbnailBounds(area) {
 }
 
 function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (character) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[character]);
+  return String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 }
