@@ -5,13 +5,21 @@ export const demoGame = { id: 'demo-hidden-room', title: 'The Cosy Room', page: 
     "mode": "single-image",
     "asset": "/assets/cozy-room.svg",
     "width": 960,
-    "height": 1280
+    "height": 1280,
+    "layers": [
+      { "id": "layer-apple", "name": "Red apple", "asset": "/assets/target-apple.svg", "x": 0, "y": 0, "depth": 10, "visible": true },
+      { "id": "layer-umbrella", "name": "Blue umbrella", "asset": "/assets/target-umbrella.svg", "x": 0, "y": 0, "depth": 11, "visible": true },
+      { "id": "layer-cup", "name": "Green cup", "asset": "/assets/target-cup.svg", "x": 0, "y": 0, "depth": 12, "visible": true },
+      { "id": "layer-star", "name": "Tiny star", "asset": "/assets/target-star.svg", "x": 0, "y": 0, "depth": 13, "visible": true },
+      { "id": "layer-key", "name": "Golden key", "asset": "/assets/target-key.svg", "x": 0, "y": 0, "depth": 14, "visible": true }
+    ]
   },
   "targets": [
     {
       "id": "apple",
       "name": "Red apple",
       "required": true,
+      "layerId": "layer-apple",
       "hitArea": {
         "type": "ellipse",
         "x": 266,
@@ -24,6 +32,7 @@ export const demoGame = { id: 'demo-hidden-room', title: 'The Cosy Room', page: 
       "id": "umbrella",
       "name": "Blue umbrella",
       "required": true,
+      "layerId": "layer-umbrella",
       "hitArea": {
         "type": "polygon",
         "points": [
@@ -50,6 +59,7 @@ export const demoGame = { id: 'demo-hidden-room', title: 'The Cosy Room', page: 
       "id": "key",
       "name": "Golden key",
       "required": true,
+      "layerId": "layer-key",
       "hitArea": {
         "type": "rectangle",
         "x": 716,
@@ -62,6 +72,7 @@ export const demoGame = { id: 'demo-hidden-room', title: 'The Cosy Room', page: 
       "id": "cup",
       "name": "Green cup",
       "required": true,
+      "layerId": "layer-cup",
       "hitArea": {
         "type": "ellipse",
         "x": 493,
@@ -74,6 +85,7 @@ export const demoGame = { id: 'demo-hidden-room', title: 'The Cosy Room', page: 
       "id": "star",
       "name": "Tiny star",
       "required": true,
+      "layerId": "layer-star",
       "hitArea": {
         "type": "polygon",
         "points": [
