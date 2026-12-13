@@ -345,7 +345,23 @@ const demoPage = {
 
 export function seedDemoGame(db) {
   const exists = db.prepare('SELECT 1 FROM games WHERE id = ?').get('demo-hidden-room');
-  if (exists) return; // Preserve changes made through Studio across API restarts.
+  if (exists) {
+    const row = db.prepare('SELECT page_json FROM game_pages WHERE id = ? AND game_id = ?').get(demoPage.id, 'demo-hidden-room');
+    if (row) {
+      const saved = JSON.parse(row.page_json);
+      const umbrella = saved.targets.find(item => item.id === 'umbrella');
+      const key = saved.targets.find(item => item.id === 'brass-key');
+      let changed = false;
+      if (umbrella?.hitArea?.type === 'polygon' && umbrella.hitArea.points?.length === 4 && umbrella.hitArea.points[0].x === 706 && umbrella.hitArea.points[0].y === 365) {
+        umbrella.hitArea = demoPage.targets.find(item => item.id === 'umbrella').hitArea; changed = true;
+      }
+      if (key?.hitArea?.type === 'rectangle' && key.hitArea.x === 695 && key.hitArea.y === 525 && key.hitArea.width === 105 && key.hitArea.height === 60) {
+        key.hitArea = demoPage.targets.find(item => item.id === 'brass-key').hitArea; changed = true;
+      }
+      if (changed) db.prepare('UPDATE game_pages SET page_json = ? WHERE id = ? AND game_id = ?').run(JSON.stringify(saved), demoPage.id, 'demo-hidden-room');
+    }
+    return;
+  }
   const seed = db.transaction(() => {
     db.prepare('INSERT INTO games (id, title, start_page_id, published_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)')
       .run('demo-hidden-room', 'The Cosy Room', demoPage.id);
