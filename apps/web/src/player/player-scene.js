@@ -28,7 +28,8 @@ export class PlayerScene extends Phaser.Scene {
     });
     
     this.createInteractiveArtwork();
-    this.interactionOverlay=this.add.rectangle(width/2,height/2,width,height,0x101827,this.interactionStates['day-night']==='night'?0.34:0).setOrigin(0.5).setDepth(90);
+    const overlayDepth=Math.max(120,110,48,...layers.map(layer=>layer.depth??0))+1;
+    this.interactionOverlay=this.add.rectangle(width/2,height/2,width,height,0x101827,1).setOrigin(0.5).setAlpha(this.interactionStates['day-night']==='night'?0.34:0).setDepth(overlayDepth);
     // Interaction hotspots remain invisible in normal play; only the artwork is shown.
     this.cameras.main.setBounds(0,0,width,height);
     this.resetView();
@@ -61,7 +62,7 @@ export class PlayerScene extends Phaser.Scene {
     const result=applyInteraction(def,this.interactionStates[def.id],{states:this.interactionStates,foundObjectIds:[...this.foundIds]});
     if(!result.ok){this.onInteraction?.({type:'blocked',target,message:def.blockedMessage??'You cannot use this yet.'},this);return;}
     if(result.state!==undefined)this.interactionStates[def.id]=result.state;
-    if(target.id==='day-night')this.interactionOverlay.setFillStyle(0x101827,result.state==='night'?0.34:0);
+    if(target.id==='day-night')applyDayNightOverlay(this.interactionOverlay,result.state,Math.max(120,110,48,...(this.page.scene.layers??[]).map(layer=>layer.depth??0))+1);
     this.updateInteractiveArtwork(true);
     if(result.modal){this.onInteraction?.({type:'inspect',target,modal:result.modal},this);}
     else if(result.password){this.onInteraction?.({type:'password',target,password:result.password},this);}
@@ -207,4 +208,10 @@ function hitAreaCenter(area){
     return {x:points.reduce((sum,p)=>sum+p.x,0)/points.length,y:points.reduce((sum,p)=>sum+p.y,0)/points.length};
   }
   return {x:0,y:0};
+}
+
+export function applyDayNightOverlay(overlay,state,depth){
+  overlay.setFillStyle(0x101827,1);
+  overlay.setAlpha(state==='night'?0.34:0);
+  overlay.setDepth(depth);
 }
