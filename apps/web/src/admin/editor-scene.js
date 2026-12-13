@@ -110,6 +110,15 @@ export class EditorScene extends Phaser.Scene {
     return true;
   }
 
+  focusTarget(id) {
+    const target = this.draft.pages[0].targets.find(item => item.id === id);
+    if (!target) return;
+    const bounds = areaBounds(target.hitArea);
+    this.cameras.main.centerOn((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2);
+    this.cameras.main.setZoom(Math.max(this.cameras.main.zoom, 0.85));
+    this.renderAreas();
+  }
+
   renderAreas() {
     if (!this.graphics) return;
     const g = this.graphics;
@@ -118,9 +127,15 @@ export class EditorScene extends Phaser.Scene {
     if(selectedLayer){const object=this.layerObjects.get(selectedLayer.id);if(object&&selectedLayer.visible!==false){const bounds=object.getBounds();g.lineStyle(3,0x72b7ff,0.95);g.strokeRect(bounds.x,bounds.y,bounds.width,bounds.height);}}
     for (const target of this.draft.pages[0].targets) {
       const selected = target.id === this.getSelectedId();
-      g.lineStyle(selected ? 4 : 2, selected ? 0xffb44a : 0x40c8a4, 0.95);
-      g.fillStyle(selected ? 0xffb44a : 0x40c8a4, 0.16);
+      g.lineStyle(selected ? 6 : 2, selected ? 0xffd166 : 0x40c8a4, 1);
+      g.fillStyle(selected ? 0xffb44a : 0x40c8a4, selected ? 0.32 : 0.12);
       drawArea(g, target.hitArea);
+      if (selected && target.hitArea.type === 'polygon') {
+        for (const point of target.hitArea.points) {
+          g.fillStyle(0xfff0b3, 1); g.fillCircle(point.x, point.y, 9);
+          g.lineStyle(2, 0x6b4428, 1); g.strokeCircle(point.x, point.y, 9);
+        }
+      }
       if (this.drag?.targetId === target.id) {
         const preview = this.drag.tool === 'move'
           ? moveArea(this.drag.original, this.drag.current.x - this.drag.start.x, this.drag.current.y - this.drag.start.y)
