@@ -103,3 +103,8 @@ button { font: inherit; }
   .player .target-chip{font-size:.68rem}
   .player .scene-status{font-size:.66rem}
 }
+
+.asset-item{flex-wrap:wrap}
+.asset-item .asset-delete{border-color:#805147;color:#f0b3a7;background:#3b2925}
+.asset-item .asset-delete:hover{background:#59362f}
+.target-row .asset-delete{padding:4px 7px;border:1px solid #805147;border-radius:6px;color:#f0b3a7;background:#3b2925;font-size:.63rem;cursor:pointer}
