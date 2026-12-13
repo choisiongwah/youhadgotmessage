@@ -1,80 +1,75 @@
 import Phaser from 'phaser';
-import { pointInHitArea } from '@yhm/shared';
+import { pointInHitArea, createInteractionState, applyInteraction, isObjectVisible } from '@yhm/shared';
+
 export class PlayerScene extends Phaser.Scene {
-  constructor({ page, foundTargetIds = [], onFound, onMiss, onReady }) {
+  constructor({ page, foundTargetIds = [], onFound, onMiss, onReady, onInteraction }) {
     super({ key: 'PlayerScene' });
-    this.page = page; this.onFound = onFound; this.onMiss = onMiss; this.onReady = onReady;
-    this.foundIds = new Set(foundTargetIds); this.drag = null; this.pinchDistance = null; this.pinchZoom = null;
+    Object.assign(this, { page, onFound, onMiss, onReady, onInteraction });
+    this.foundIds = new Set(foundTargetIds);
+    this.drag = null; this.pinchDistance = null; this.pinchZoom = null; this.objects = new Map();
+    this.interactionStates = createInteractionState(page.targets.filter((t) => t.interaction).map((t) => t.interaction));
   }
-  preload() { this.load.image('page-scene', this.page.scene.asset); }
+  preload() {
+    const layers = [...(this.page.scene.layers ?? [])].sort((a,b) => (a.depth ?? 0) - (b.depth ?? 0));
+    if (layers.length) layers.forEach((layer,i) => { if (layer.asset) this.load.image('layer-'+i, layer.asset); });
+    else if (this.page.scene.asset) this.load.image('page-scene', this.page.scene.asset);
+  }
   create() {
     const { width, height } = this.page.scene;
-    this.add.image(0, 0, 'page-scene').setOrigin(0).setDisplaySize(width, height);
-    this.cameras.main.setBounds(0, 0, width, height);
-    this.cameras.main.setZoom(Math.min(this.scale.width / width, this.scale.height / height));
-    this.cameras.main.centerOn(width / 2, height / 2);
-    this.input.on('pointerdown', (pointer) => this.handlePointerDown(pointer));
-    this.input.on('pointermove', (pointer) => this.handlePointerMove(pointer));
-    this.input.on('pointerup', (pointer) => this.handlePointerUp(pointer));
-    this.input.on('pointerupoutside', (pointer) => this.handlePointerUp(pointer));
-    this.foundGraphics = this.add.graphics().setDepth(20);
-    this.drawFoundMarkers();
-    this.onReady?.(this);
+    const layers = [...(this.page.scene.layers ?? [])].sort((a,b) => (a.depth ?? 0) - (b.depth ?? 0));
+    if (layers.length) layers.forEach((layer,i) => {
+      if (!layer.asset || !this.textures.exists('layer-'+i)) return;
+      const image = this.add.image(layer.x ?? 0, layer.y ?? 0, 'layer-'+i).setOrigin(0).setDepth(layer.depth ?? i);
+      image.setScale(layer.scaleX ?? 1, layer.scaleY ?? 1).setRotation(layer.rotation ?? 0).setVisible(layer.visible !== false);
+      this.objects.set(layer.id, image);
+    });
+    else if (this.textures.exists('page-scene')) this.add.image(0,0,'page-scene').setOrigin(0).setDisplaySize(width,height);
+    this.cameras.main.setBounds(0,0,width,height);
+    this.cameras.main.setZoom(Math.min(this.scale.width/width,this.scale.height/height));
+    this.cameras.main.centerOn(width/2,height/2);
+    this.input.on('pointerdown',p=>this.handlePointerDown(p));
+    this.input.on('pointermove',p=>this.handlePointerMove(p));
+    this.input.on('pointerup',p=>this.handlePointerUp(p));
+    this.input.on('pointerupoutside',p=>this.handlePointerUp(p));
+    this.foundGraphics=this.add.graphics().setDepth(100);
+    this.drawFoundMarkers(); this.refreshVisibility(); this.onReady?.(this);
   }
-  getActivePointers() { return this.input.manager.pointers.filter((pointer) => pointer.isDown); }
-  handlePointerDown(pointer) {
-    const active = this.getActivePointers();
-    if (active.length >= 2) { this.drag = null; this.pinchDistance = distance(active[0], active[1]); this.pinchZoom = this.cameras.main.zoom; return; }
-    this.drag = { id: pointer.id, x: pointer.x, y: pointer.y, moved: false };
+  getActivePointers(){return this.input.manager.pointers.filter(p=>p.isDown);}
+  handlePointerDown(p){const active=this.getActivePointers();if(active.length>=2){this.drag=null;this.pinchDistance=distance(active[0],active[1]);this.pinchZoom=this.cameras.main.zoom;return;}this.drag={id:p.id,x:p.x,y:p.y,moved:false};}
+  handlePointerMove(p){const active=this.getActivePointers();if(active.length>=2&&this.pinchDistance){const next=distance(active[0],active[1]);if(next>0)this.cameras.main.setZoom(Phaser.Math.Clamp(this.pinchZoom*next/this.pinchDistance,.55,2.4));return;}if(!this.drag||this.drag.id!==p.id||!p.isDown)return;const dx=p.x-this.drag.x,dy=p.y-this.drag.y;if(Math.hypot(dx,dy)>7)this.drag.moved=true;if(this.drag.moved){this.cameras.main.scrollX-=dx/this.cameras.main.zoom;this.cameras.main.scrollY-=dy/this.cameras.main.zoom;}this.drag.x=p.x;this.drag.y=p.y;}
+  handlePointerUp(p){if(this.pinchDistance!==null){this.pinchDistance=null;this.pinchZoom=null;return;}if(!this.drag||this.drag.id!==p.id)return;const tap=!this.drag.moved;this.drag=null;if(tap){const w=this.cameras.main.getWorldPoint(p.x,p.y);this.checkTarget(w.x,w.y);}}
+  checkTarget(x,y){
+    const context={states:this.interactionStates,foundObjectIds:[...this.foundIds]};
+    const target=[...this.page.targets].reverse().find(t=>pointInHitArea({x,y},t.hitArea)&&isObjectVisible(t,context));
+    if(!target){this.onMiss?.();return false;}
+    if(target.interaction){this.runInteraction(target);return true;}
+    if(target.required!==false&&!this.foundIds.has(target.id)){this.foundIds.add(target.id);this.drawFoundMarkers();this.onFound?.(target,this.foundIds.size);return true;}
+    this.onMiss?.();return false;
   }
-  handlePointerMove(pointer) {
-    const active = this.getActivePointers();
-    if (active.length >= 2 && this.pinchDistance) {
-      const nextDistance = distance(active[0], active[1]);
-      if (nextDistance > 0) this.cameras.main.setZoom(Phaser.Math.Clamp(this.pinchZoom * nextDistance / this.pinchDistance, 0.55, 2.4));
-      return;
-    }
-    if (!this.drag || this.drag.id !== pointer.id || !pointer.isDown) return;
-    const deltaX = pointer.x - this.drag.x, deltaY = pointer.y - this.drag.y;
-    if (Math.hypot(deltaX, deltaY) > 7) this.drag.moved = true;
-    if (this.drag.moved) { this.cameras.main.scrollX -= deltaX / this.cameras.main.zoom; this.cameras.main.scrollY -= deltaY / this.cameras.main.zoom; }
-    this.drag.x = pointer.x; this.drag.y = pointer.y;
+  runInteraction(target){
+    const def=target.interaction;
+    const result=applyInteraction(def,this.interactionStates[def.id],{states:this.interactionStates,foundObjectIds:[...this.foundIds]});
+    if(!result.ok){this.onInteraction?.({type:'blocked',target,message:def.blockedMessage??'You cannot use this yet.'},this);return;}
+    if(result.state!==undefined)this.interactionStates[def.id]=result.state;
+    if(result.modal){this.onInteraction?.({type:'inspect',target,modal:result.modal},this);}
+    else if(result.password){this.onInteraction?.({type:'password',target,password:result.password},this);}
+    else this.onInteraction?.({type:'changed',target,state:result.state},this);
+    this.refreshVisibility();
   }
-  handlePointerUp(pointer) {
-    if (this.pinchDistance !== null) { this.pinchDistance = null; this.pinchZoom = null; return; }
-    if (!this.drag || this.drag.id !== pointer.id) return;
-    const wasTap = !this.drag.moved; this.drag = null;
-    if (wasTap) { const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y); this.checkTarget(world.x, world.y); }
+  submitPassword(targetId,value){
+    const target=this.page.targets.find(t=>t.id===targetId),config=target?.interaction?.password;
+    if(!config)return false;
+    if(String(value)!==String(config.expected)){this.onInteraction?.({type:'password-error',target,message:config.failureMessage??'Incorrect code.'},this);return false;}
+    this.interactionStates[target.interaction.id]=config.successState??'unlocked';
+    this.refreshVisibility();this.onInteraction?.({type:'password-success',target},this);return true;
   }
-  checkTarget(x, y) {
-    const target = this.page.targets.find((item) => item.required !== false && !this.foundIds.has(item.id) && pointInHitArea({ x, y }, item.hitArea));
-    if (!target) { this.onMiss?.(); return false; }
-    this.foundIds.add(target.id); this.drawFoundMarkers(); this.onFound?.(target, this.foundIds.size); return true;
+  refreshVisibility(){
+    const context={states:this.interactionStates,foundObjectIds:[...this.foundIds]};
+    for(const target of this.page.targets){const image=this.objects.get(target.id);if(image)image.setVisible(isObjectVisible(target,context));}
   }
-  drawFoundMarkers() {
-    this.foundGraphics.clear();
-    for (const target of this.page.targets) {
-      if (!this.foundIds.has(target.id)) continue;
-      const area = target.hitArea;
-      const x = area.type === 'polygon' ? area.points.reduce((sum, point) => sum + point.x, 0) / area.points.length : area.x;
-      const y = area.type === 'polygon' ? area.points.reduce((sum, point) => sum + point.y, 0) / area.points.length : area.y;
-      this.foundGraphics.lineStyle(5, 0x2f8064, 0.9).strokeCircle(x, y, 36);
-    }
-  }
-  zoomBy(factor) { this.cameras.main.setZoom(Phaser.Math.Clamp(this.cameras.main.zoom * factor, 0.55, 2.4)); }
-  resetView() {
-    const { width, height } = this.page.scene;
-    this.cameras.main.setZoom(Math.min(this.scale.width / width, this.scale.height / height));
-    this.cameras.main.centerOn(width / 2, height / 2);
-  }
-  highlightTarget(targetId) {
-    const target = this.page.targets.find((item) => item.id === targetId);
-    if (!target) return;
-    const area = target.hitArea;
-    const x = area.type === 'polygon' ? area.points.reduce((sum, point) => sum + point.x, 0) / area.points.length : area.x;
-    const y = area.type === 'polygon' ? area.points.reduce((sum, point) => sum + point.y, 0) / area.points.length : area.y;
-    const ring = this.add.circle(x, y, 56, 0xf0c66e, 0.22).setDepth(30);
-    this.tweens.add({ targets: ring, alpha: 0, scale: 1.6, duration: 900, onComplete: () => ring.destroy() });
-  }
+  drawFoundMarkers(){if(!this.foundGraphics)return;this.foundGraphics.clear();for(const target of this.page.targets){if(!this.foundIds.has(target.id))continue;const a=target.hitArea,x=a.type==='polygon'?a.points.reduce((s,p)=>s+p.x,0)/a.points.length:a.x,y=a.type==='polygon'?a.points.reduce((s,p)=>s+p.y,0)/a.points.length:a.y;this.foundGraphics.lineStyle(5,0x2f8064,.9).strokeCircle(x,y,36);}}
+  zoomBy(f){this.cameras.main.setZoom(Phaser.Math.Clamp(this.cameras.main.zoom*f,.55,2.4));}
+  resetView(){const {width,height}=this.page.scene;this.cameras.main.setZoom(Math.min(this.scale.width/width,this.scale.height/height));this.cameras.main.centerOn(width/2,height/2);}
+  highlightTarget(id){const target=this.page.targets.find(t=>t.id===id);if(!target)return;const a=target.hitArea,x=a.type==='polygon'?a.points.reduce((s,p)=>s+p.x,0)/a.points.length:a.x,y=a.type==='polygon'?a.points.reduce((s,p)=>s+p.y,0)/a.points.length:a.y;const ring=this.add.circle(x,y,56,0xf0c66e,.22).setDepth(110);this.tweens.add({targets:ring,alpha:0,scale:1.6,duration:900,onComplete:()=>ring.destroy()});}
 }
-function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
