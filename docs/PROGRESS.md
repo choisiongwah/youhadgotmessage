@@ -2,14 +2,14 @@
 
 **Project:** You Had Got Message  
 **Baseline:** 2026-12-13  
-**Current overall status:** M0 and M1 complete; M2 player vertical slice implemented on feature/m2-player-slice, awaiting CI verification and manual mobile validation.
+**Current overall status:** M0 and M1 complete; M2 player vertical slice implemented on feature/m2-player-slice, CI passed; manual Android Chrome and physical sensor validation remain outstanding.
 
 ## Phase summary
 | Phase | Scope | Status | Exit evidence |
 |---|---|---|---|
 | M0 | PRD, design brief, architecture decisions, phase tracker | DONE | Baseline recorded |
 | M1 | JavaScript workspace, Vite, Express, SQLite migrations, shared validation and unit tests | DONE | [Successful CI run](https://github.com/choisiongwah/youhadgotmessage/actions/runs/49049661904) |
-| M2 | Phaser player vertical slice | IN PROGRESS | [M2 implementation branch](https://github.com/choisiongwah/youhadgotmessage/tree/feature/m2-player-slice); CI and manual mobile validation pending |
+| M2 | Phaser player vertical slice | IN PROGRESS | [M2 implementation branch](https://github.com/choisiongwah/youhadgotmessage/tree/feature/m2-player-slice); [CI passed](https://github.com/choisiongwah/youhadgotmessage/actions/runs/49050601161); manual mobile validation pending |
 | M3 | Page flow, completion button and resume | NOT STARTED | Explicit page routing and progress restore tests |
 | M4 | Single-image visual editor | NOT STARTED | Admin creates and previews page without coding |
 | M5 | Layered scene editor | NOT STARTED | Transforms, z-order and target hit testing verified |
@@ -47,7 +47,8 @@
 - [x] Permission-on-demand flow and touch fallback.
 - [x] Unit tests for geometry, camera mapping, gesture thresholds and permission flow.
 - [ ] Manual Android Chrome test and physical sensor validation.
-- [ ] CI verification.
+- [x] CI install, unit tests, API/SQLite smoke test and production build passed.
+- [ ] Manual Android Chrome test and physical sensor validation.
 
 ## M3 — Page flow and progress
 - [ ] Multiple pages per game and designated start page.
