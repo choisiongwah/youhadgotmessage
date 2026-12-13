@@ -54,7 +54,12 @@ export class EditorScene extends Phaser.Scene {
     this.onSelect(target?.id ?? null);
     if (target) { this.drag = { start: point, current: point, targetId: target.id, original: structuredClone(target.hitArea), tool: 'move' }; return; }
     const layer=[...(this.draft.pages[0].scene.layers??[])].reverse().find(item=>item.visible!==false&&this.layerObjects.get(item.id)?.getBounds().contains(point.x,point.y));
-    if(layer){this.onSelectLayer(layer.id);this.drag={start:point,current:point,layerId:layer.id,original:{x:layer.x??0,y:layer.y??0},tool:'move-layer'};}
+    if(layer){
+      const linkedTarget=this.draft.pages[0].targets.find(item=>item.layerId===layer.id);
+      if(linkedTarget){this.onSelect(linkedTarget.id);return;}
+      this.onSelectLayer(layer.id);
+      this.drag={start:point,current:point,layerId:layer.id,original:{x:layer.x??0,y:layer.y??0},tool:'move-layer'};
+    }
   }
 
   pointerMove(pointer) {
@@ -114,8 +119,13 @@ export class EditorScene extends Phaser.Scene {
     const target = this.draft.pages[0].targets.find(item => item.id === id);
     if (!target) return;
     const bounds = areaBounds(target.hitArea);
-    this.cameras.main.centerOn((bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2);
-    this.cameras.main.setZoom(Math.max(this.cameras.main.zoom, 0.85));
+    const centerX = (bounds.left + bounds.right) / 2;
+    const centerY = (bounds.top + bounds.bottom) / 2;
+    const areaWidth = Math.max(1, bounds.right - bounds.left);
+    const areaHeight = Math.max(1, bounds.bottom - bounds.top);
+    const fitZoom = Math.min(this.scale.width / (areaWidth * 3), this.scale.height / (areaHeight * 3));
+    this.cameras.main.setZoom(Phaser.Math.Clamp(fitZoom, 0.7, 2.2));
+    this.cameras.main.centerOn(centerX, centerY);
     this.renderAreas();
   }
 
