@@ -6,10 +6,12 @@ on:
       - main
       - feature/m1-foundation
       - feature/m2-player-slice
+      - feature/m3-page-flow
   pull_request:
     branches:
       - main
       - feature/m1-foundation
+      - feature/m2-player-slice
 
 permissions:
   contents: read

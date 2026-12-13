@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import Database from 'better-sqlite3';
 import { runMigrations } from '../src/database.js';
 
-test('applies the initial migration once and enables the app metadata table', () => {
+test('applies all migrations once and enables the player progress schema', () => {
   const db = new Database(':memory:');
   try {
     runMigrations(db);
@@ -18,7 +18,8 @@ test('applies the initial migration once and enables the app metadata table', ()
     ).get();
 
     assert.equal(version.value, '1');
-    assert.equal(migrations.count, 1);
+    assert.equal(migrations.count, 2);
+    assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'player_sessions'").get());
   } finally {
     db.close();
   }
