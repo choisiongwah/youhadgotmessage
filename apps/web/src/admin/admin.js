@@ -31,7 +31,7 @@ function renderEditor() {
         <aside class="admin-sidebar">
           <p class="admin-kicker">GAME SETTINGS</p><label>Game title<input id="game-title" value="${escapeHtml(state.draft.title)}"></label>
           <div class="admin-divider"></div><p class="admin-kicker">PAGE</p><label>Page title<input id="page-title" value="${escapeHtml(currentPage().title)}"></label>
-          <div class="admin-divider"></div><p class="admin-kicker">BACKGROUND IMAGE</p><label class="upload-zone" for="background-file"><span>＋</span><strong>Upload illustration</strong><small>PNG, JPG or WebP · max 6 MB</small></label><input id="background-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <div class="admin-divider"></div><p class="admin-kicker">BACKGROUND IMAGE</p><label class="upload-zone" for="background-file"><span>＋</span><strong>Upload illustration</strong><small>PNG, JPG or WebP · max 6 MB</small></label><input id="background-file" type="file" accept="image/png,image/jpeg,image/webp" hidden><label class="upload-zone" for="layer-file"><span>＋</span><strong>Add transparent layer</strong><small>PNG or WebP · max 12 MB</small></label><input id="layer-file" type="file" accept="image/png,image/webp" hidden><div id="layer-list" class="target-items"></div>
           <div class="admin-divider"></div><p class="admin-kicker">HIT AREA TOOLS</p><div class="tool-grid"><button data-tool="select" class="tool active">↖ Select / Move</button><button data-tool="rectangle" class="tool">□ Rectangle</button><button data-tool="ellipse" class="tool">◯ Ellipse</button><button data-tool="polygon" class="tool">◇ Polygon</button></div><button id="finish-polygon" class="admin-quiet full">Finish polygon</button><p class="admin-hint">Drag to draw a shape. Select and drag an existing area to move it. For polygons, tap each corner then finish.</p>
           <div class="admin-divider"></div><div class="section-row"><p class="admin-kicker">HIDDEN OBJECTS</p><button id="add-target" class="add-button">＋ Add</button></div><div id="target-items" class="target-items"></div>
           <div id="target-properties" class="target-properties"></div>
@@ -49,12 +49,13 @@ function renderEditor() {
   root.querySelector('#finish-polygon').addEventListener('click',()=>{if(state.scene?.finishPolygon())refreshTargets();});
   root.querySelector('#add-target').addEventListener('click',()=>{snapshot();const id='target-'+crypto.randomUUID();currentPage().targets.push({id,name:'New object',required:true,hitArea:{type:'rectangle',x:Math.max(0,currentPage().scene.width/2-50),y:Math.max(0,currentPage().scene.height/2-50),width:100,height:100}});selectTarget(id);});
   root.querySelector('#background-file').addEventListener('change',uploadBackground);
+  root.querySelector('#layer-file').addEventListener('change',uploadLayer);
   root.querySelector('#undo').addEventListener('click',undo);
   root.querySelector('#redo').addEventListener('click',redo);
   root.querySelector('#save').addEventListener('click',saveDraft);
   root.querySelector('#logout').addEventListener('click',async()=>{await adminRequest('/api/admin/logout',{method:'POST'});location.reload();});
   root.querySelector('#preview').addEventListener('click',previewPage);
-  refreshTargets(); updateSaveState();
+  refreshTargets(); refreshLayers(); updateSaveState();
 }
 function setTool(tool){state.tool=tool;root.querySelectorAll('[data-tool]').forEach((b)=>b.classList.toggle('active',b.dataset.tool===tool));}
 function startCanvas(){
@@ -118,6 +119,15 @@ async function uploadBackground(event){
     if(state.game){state.game.destroy(true);state.game=null;}startCanvas();root.querySelector('#empty-scene').classList.add('hidden');
   }catch(error){alert(error.message);}
 }
+async function uploadLayer(event){
+  const file=event.target.files[0];if(!file)return;
+  if(file.size>12*1024*1024){alert('Layer image must be 12 MB or smaller.');return;}
+  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});
+  try{const result=await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type,originalName:file.name})});snapshot();const page=currentPage();page.scene.layers??=[];page.scene.layers.push({id:'layer-'+crypto.randomUUID(),name:file.name.replace(/\.[^.]+$/,''),asset:result.asset,x:0,y:0,depth:page.scene.layers.length+1,scaleX:1,scaleY:1,rotation:0,visible:true});refreshLayers();startCanvas();}
+  catch(error){alert(error.message);}
+}
+function refreshLayers(){const list=root.querySelector('#layer-list');if(!list)return;const layers=currentPage().scene.layers??[];list.innerHTML=layers.map((layer,index)=>'<div class="target-row"><span class="target-number">▧</span><span>'+escapeHtml(layer.name)+'</span><button data-up="'+index+'">↑</button><button data-down="'+index+'">↓</button></div>').join('');list.querySelectorAll('[data-up]').forEach(b=>b.addEventListener('click',()=>moveLayer(Number(b.dataset.up),-1)));list.querySelectorAll('[data-down]').forEach(b=>b.addEventListener('click',()=>moveLayer(Number(b.dataset.down),1)));}
+function moveLayer(index,delta){const layers=currentPage().scene.layers??[];const next=index+delta;if(next<0||next>=layers.length)return;snapshot();[layers[index],layers[next]]=[layers[next],layers[index]];layers.forEach((layer,i)=>layer.depth=i+1);refreshLayers();startCanvas();}
 async function saveDraft(){
   try{await adminRequest('/api/admin/draft',{method:'PUT',body:JSON.stringify(state.draft)});state.dirty=false;updateSaveState();root.querySelector('#save-state').textContent='Saved just now';}
   catch(error){alert([error.message,...(error.details??[])].join('\n'));}
