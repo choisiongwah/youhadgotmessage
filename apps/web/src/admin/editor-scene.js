@@ -47,7 +47,7 @@ export class EditorScene extends Phaser.Scene {
     const selectedObject=selectedLayer&&this.layerObjects.get(selectedLayer.id);
     if(selectedLayer&&selectedObject){
       const handle=resizeHandleFromBounds(selectedObject.getBounds(),point);
-      if(handle){this.drag={kind:'layer',mode:'resize',handle,start:point,current:point,layerId:selectedLayer.id,original:{x:selectedLayer.x??0,y:selectedLayer.y??0,scaleX:selectedLayer.scaleX??1,scaleY:selectedLayer.scaleY??1,bounds:selectedObject.getBounds()}};return;}
+      if(handle){this.drag={kind:'layer',mode:'resize',handle,start:point,current:point,layerId:selectedLayer.id,original:{x:selectedLayer.x??0,y:selectedLayer.y??0,scaleX:selectedLayer.scaleX??1,scaleY:selectedLayer.scaleY??1,bounds:plainBounds(selectedObject.getBounds())}};return;}
       if(selectedObject.getBounds().contains(point.x,point.y)){this.drag={kind:'layer',mode:'move',start:point,current:point,layerId:selectedLayer.id,original:{x:selectedLayer.x??0,y:selectedLayer.y??0}};return;}
     }
     const layer=[...layers].reverse().find(l=>l.visible!==false&&this.layerObjects.get(l.id)?.getBounds().contains(point.x,point.y));
@@ -80,7 +80,7 @@ export class EditorScene extends Phaser.Scene {
       if(target){this.onChange();if(drag.mode==='move')target.hitArea=moveArea(drag.original,dx,dy);else if(drag.mode==='vertex'){const points=[...drag.original.points];points[drag.vertex]={x:end.x,y:end.y};target.hitArea={...drag.original,points};}else target.hitArea=resizeAreaFromHandle(drag.original,drag.handle,end);}
     }else if(drag.kind==='layer'){
       const layer=this.draft.pages[0].scene.layers.find(l=>l.id===drag.layerId),object=this.layerObjects.get(drag.layerId);
-      if(layer&&object){this.onLayerChange('before',layer);if(drag.mode==='move'){layer.x=drag.original.x+dx;layer.y=drag.original.y+dy;}else{const sx=object.scaleX,sy=object.scaleY;layer.scaleX=sx;layer.scaleY=sy;}this.onLayerChange('after',layer);}
+      if(layer&&object){this.onLayerChange('before',layer);if(drag.mode==='move'){layer.x=drag.original.x+dx;layer.y=drag.original.y+dy;}else{const sx=object.scaleX,sy=object.scaleY;layer.x=object.x;layer.y=object.y;layer.scaleX=sx;layer.scaleY=sy;}this.onLayerChange('after',layer);}
     }else{
       const x=Math.min(drag.start.x,end.x),y=Math.min(drag.start.y,end.y),w=Math.abs(dx),h=Math.abs(dy);
       if(w>=8&&h>=8){const hitArea=drag.tool==='ellipse'?{type:'ellipse',x:(drag.start.x+end.x)/2,y:(drag.start.y+end.y)/2,radiusX:w/2,radiusY:h/2}:{type:'rectangle',x,y,width:w,height:h};this.onChange();const id='target-'+crypto.randomUUID();this.draft.pages[0].targets.push({id,name:'New object',required:true,hitArea});this.onSelect(id);}
@@ -133,4 +133,13 @@ function resizeAreaFromHandle(a,name,p){const b=areaBounds(a),h=handles(b),v=h[n
 function drawArea(g,a){if(a.type==='rectangle'){g.fillRect(a.x,a.y,a.width,a.height);g.strokeRect(a.x,a.y,a.width,a.height);}else if(a.type==='ellipse'){g.fillEllipse(a.x,a.y,a.radiusX*2,a.radiusY*2);g.strokeEllipse(a.x,a.y,a.radiusX*2,a.radiusY*2);}else if(a.type==='polygon'&&a.points.length){g.beginPath();g.moveTo(a.points[0].x,a.points[0].y);for(const p of a.points.slice(1))g.lineTo(p.x,p.y);g.closePath();g.fillPath();g.strokePath();}}
 function drawHandle(g,x,y,color){g.fillStyle(0xffffff,1);g.fillCircle(x,y,9);g.lineStyle(3,color,1);g.strokeCircle(x,y,9);}
 function drawSelectionBox(g,b,color){g.lineStyle(2,color,.95);g.strokeRect(b.left,b.top,b.right-b.left,b.bottom-b.top);for(const p of Object.values(handles(b)))drawHandle(g,p.x,p.y,color);}
-function resizeLayerObject(obj,original,handle,p){const b=original.bounds,h=handles(b),anchor=h[opposite(handle)],start=h[handle];const sx=Math.max(.05,Math.abs((p.x-anchor.x)/(start.x-anchor.x||1))),sy=Math.max(.05,Math.abs((p.y-anchor.y)/(start.y-anchor.y||1)));obj.setScale(original.scaleX*sx,original.scaleY*sy);}
+function plainBounds(b){return{left:b.left,top:b.top,right:b.right,bottom:b.bottom};}
+function resizeLayerObject(obj,original,handle,p){
+  const b=original.bounds;let left=b.left,right=b.right,top=b.top,bottom=b.bottom;
+  if(handle.includes('w'))left=Math.min(p.x,b.right-8);
+  if(handle.includes('e'))right=Math.max(p.x,b.left+8);
+  if(handle.includes('n'))top=Math.min(p.y,b.bottom-8);
+  if(handle.includes('s'))bottom=Math.max(p.y,b.top+8);
+  obj.setPosition(left,top);
+  obj.setScale(original.scaleX*(right-left)/Math.max(1,b.right-b.left),original.scaleY*(bottom-top)/Math.max(1,b.bottom-b.top));
+}
