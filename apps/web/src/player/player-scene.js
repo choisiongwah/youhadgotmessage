@@ -11,13 +11,14 @@ export class PlayerScene extends Phaser.Scene {
   }
   preload() {
     const layers = [...(this.page.scene.layers ?? [])].sort((a,b) => (a.depth ?? 0) - (b.depth ?? 0));
-    if (layers.length) layers.forEach((layer,i) => { if (layer.asset) { if(layer.animation)this.load.spritesheet('layer-'+i,layer.asset,{frameWidth:layer.animation.frameWidth,frameHeight:layer.animation.frameHeight});else this.load.image('layer-'+i, layer.asset); } });
-    else if (this.page.scene.asset) this.load.image('page-scene', this.page.scene.asset);
+    if(this.page.scene.asset)this.load.image('page-scene',this.page.scene.asset);
+    layers.forEach((layer,i) => { if (layer.asset) { if(layer.animation)this.load.spritesheet('layer-'+i,layer.asset,{frameWidth:layer.animation.frameWidth,frameHeight:layer.animation.frameHeight});else this.load.image('layer-'+i, layer.asset); } });
     this.page.targets.forEach(t=>{if(t.interaction?.sound)this.load.audio('sound-'+t.id,t.interaction.sound);});
   }
   create() {
     const { width, height } = this.page.scene;
     const layers = [...(this.page.scene.layers ?? [])].sort((a,b) => (a.depth ?? 0) - (b.depth ?? 0));
+    if(this.textures.exists('page-scene'))this.add.image(0,0,'page-scene').setOrigin(0).setDisplaySize(width,height).setDepth(0);
     if (layers.length) layers.forEach((layer,i) => {
       if (!layer.asset || !this.textures.exists('layer-'+i)) return;
       const image = layer.animation ? this.add.sprite(layer.x ?? 0,layer.y ?? 0,'layer-'+i,0).setOrigin(0).setDepth(layer.depth ?? i) : this.add.image(layer.x ?? 0, layer.y ?? 0, 'layer-'+i).setOrigin(0).setDepth(layer.depth ?? i);
@@ -25,7 +26,7 @@ export class PlayerScene extends Phaser.Scene {
       if(layer.animation){const key='scene-layer-animation-'+i;if(!this.anims.exists(key))this.anims.create({key,frames:this.anims.generateFrameNumbers('layer-'+i),frameRate:layer.animation.frameRate??8,repeat:layer.animation.repeat??-1});image.play(key);}
       this.objects.set(layer.id, image);
     });
-    else if (this.textures.exists('page-scene')) this.add.image(0,0,'page-scene').setOrigin(0).setDisplaySize(width,height);
+    
     this.interactionOverlay=this.add.rectangle(width/2,height/2,width,height,0x101827,0).setOrigin(0.5).setDepth(90);
     this.page.targets.filter(t=>t.interaction).forEach(target=>{
       const a=target.hitArea;
