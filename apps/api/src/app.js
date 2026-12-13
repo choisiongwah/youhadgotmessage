@@ -45,11 +45,22 @@ export function createApp({ config, db }) {
     response.json({ authenticated: false });
   });
   app.get('/api/admin/session', adminAuth.requireAdmin, (_request, response) => response.json({ authenticated: true }));
-  app.get('/api/admin/draft', adminAuth.requireAdmin, (_request, response) => response.json(editor.getDraft()));
+  app.get('/api/admin/games', adminAuth.requireAdmin, (_request, response) => response.json({ games: editor.listGames() }));
+  app.get('/api/admin/draft', adminAuth.requireAdmin, (request, response) => {
+    const draft = editor.getDraft(request.query.gameId ?? 'starter-game');
+    if (!draft) return response.status(404).json({ error: 'Game not found.' });
+    response.json(draft);
+  });
   app.put('/api/admin/draft', requireSameOrigin, adminAuth.requireAdmin, (request, response) => {
     const errors = validateEditorDraft(request.body);
     if (errors.length) return response.status(400).json({ error: 'Draft validation failed.', details: errors });
-    response.json(editor.saveDraft(request.body));
+    try {
+      const saved = editor.saveDraft(request.body);
+      if (!saved) return response.status(404).json({ error: 'Game not found.' });
+      response.json(saved);
+    } catch (error) {
+      response.status(400).json({ error: error.message });
+    }
   });
   app.get('/api/admin/assets', adminAuth.requireAdmin, (_request, response) => {
     const rows = db.prepare("SELECT id, original_name AS originalName, mime_type AS mimeType, byte_size AS size, sha256, '/uploads/' || storage_name AS url, created_at AS createdAt, game_id AS gameId, page_id AS pageId, folder, asset_kind AS assetKind, metadata_json AS metadataJson FROM assets ORDER BY created_at DESC").all();
