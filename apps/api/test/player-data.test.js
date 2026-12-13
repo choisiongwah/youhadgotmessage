@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Database from 'better-sqlite3';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { createPlayerDataRepository, seedDemoGame } from '../src/player-data.js';
 
 function setup() {
@@ -47,5 +46,23 @@ test('a completed final page returns a completed game instead of advancing by ar
   const result = repository.advance(session.id);
   assert.equal(result.completed, true);
   assert.equal(result.session.current_page_id, 'cosy-room');
+  db.close();
+});
+
+test('advance follows the configured stable page ID rather than display order', () => {
+  const { db, repository } = setup();
+  const page = repository.getGame('demo-hidden-room').pages[0];
+  page.completion.action = { type: 'next_page', targetPageId: 'garden-page' };
+  db.prepare('UPDATE game_pages SET page_json = ? WHERE id = ?').run(JSON.stringify(page), page.id);
+  const nextPage = { ...page, id: 'garden-page', title: 'The Garden', completion: { heading: 'Garden complete', message: 'You found them all.', buttonLabel: 'Finish', action: { type: 'complete_game' } } };
+  db.prepare('INSERT INTO game_pages (id, game_id, display_order, page_json) VALUES (?, ?, ?, ?)')
+    .run('garden-page', 'demo-hidden-room', 99, JSON.stringify(nextPage));
+
+  const session = repository.createSession('demo-hidden-room');
+  const targetIds = page.targets.filter((target) => target.required !== false).map((target) => target.id);
+  repository.saveProgress(session.id, page.id, targetIds, true);
+  const result = repository.advance(session.id);
+  assert.equal(result.completed, false);
+  assert.equal(result.session.current_page_id, 'garden-page');
   db.close();
 });
