@@ -1,4 +1,4 @@
-export function renderPlayerShell(root, game) {
+export function renderPlayerShell(root, game, options = {}) {
   root.innerHTML = `
     <div class="player">
       <header class="topbar">
@@ -31,7 +31,7 @@ export function renderPlayerShell(root, game) {
   const completion = root.querySelector('#completion');
   const finish = root.querySelector('#finish-screen');
   const targets = game.page.targets.filter((target) => target.required !== false);
-  const found = new Set();
+  const found = new Set(options.initialFoundIds ?? []);
   let scene = null;
 
   list.innerHTML = targets.map((target) =>
@@ -46,9 +46,21 @@ export function renderPlayerShell(root, game) {
   root.querySelector('#zoom-in').addEventListener('click', () => scene?.zoomBy(1.2));
   root.querySelector('#zoom-out').addEventListener('click', () => scene?.zoomBy(1 / 1.2));
   root.querySelector('#reset-view').addEventListener('click', () => scene?.resetView());
-  root.querySelector('#next-button').addEventListener('click', () => {
-    completion.classList.add('hidden');
-    finish.classList.remove('hidden');
+  root.querySelector('#next-button').addEventListener('click', async () => {
+    const button = root.querySelector('#next-button');
+    button.disabled = true;
+    try {
+      const result = await options.onNext?.();
+      if (result && !result.completed) {
+        window.location.reload();
+        return;
+      }
+      completion.classList.add('hidden');
+      finish.classList.remove('hidden');
+    } catch (error) {
+      status.textContent = 'Could not continue. Please try again.';
+      button.disabled = false;
+    }
   });
   root.querySelector('#play-again').addEventListener('click', () => window.location.reload());
 
@@ -60,7 +72,11 @@ export function renderPlayerShell(root, game) {
       status.textContent = 'Found: ' + target.name + '!';
       status.classList.remove('miss');
       status.classList.add('success');
-      if (found.size === targets.length) completion.classList.remove('hidden');
+      const completed = found.size === targets.length;
+      Promise.resolve(options.onProgress?.([...found], completed)).catch(() => {
+        status.textContent = 'Progress could not be saved. Check your connection.';
+      });
+      if (completed) completion.classList.remove('hidden');
     },
     onMiss() {
       status.textContent = 'Not quite. Keep looking!';
