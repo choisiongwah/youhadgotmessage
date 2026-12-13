@@ -5,3 +5,5 @@ export function assertStablePageId(pageId) {
   return pageId;
 }
 export { pointInHitArea, screenToScene } from './hit-area.js';
+
+export { createInteractionState, evaluateCondition, applyInteraction, isObjectVisible } from './interaction-runtime.js';

@@ -21,7 +21,7 @@ export function createApp({ config, db }) {
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(cors({ origin: config.corsOrigin, credentials: true }));
-  app.use(express.json({ limit: '9mb' }));
+  app.use(express.json({ limit: '17mb' }));
   const assetDirectory = config.assetDirectory ?? './data/uploads';
   mkdirSync(assetDirectory, { recursive: true });
   app.use('/uploads', express.static(assetDirectory, { fallthrough: false, immutable: true, maxAge: '1y' }));
