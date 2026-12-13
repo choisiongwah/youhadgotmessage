@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS editor_drafts (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  config_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
