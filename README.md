@@ -17,6 +17,7 @@ A mobile-first, classic hidden-object web game platform with an admin-only visua
 - [Product requirements](docs/PRD.md)
 - [Phase progress tracker](docs/PROGRESS.md)
 - [Architecture decisions](docs/ARCHITECTURE-DECISIONS.md)
+- [Runtime data and asset storage](docs/RUNTIME-DATA.md)
 
 ## Local development
 Requirements: Node.js 18.16.1 or newer and pnpm 9.15.4.
@@ -33,7 +34,7 @@ pnpm dev
 - Admin studio: http://localhost:5173/admin.html
 - API health: http://localhost:3000/api/health
 
-The development-only default admin password is `local-development-only-change-me`. Change it in `.env`. Production startup requires an `ADMIN_PASSWORD` of at least 12 characters. Use a separate random `ADMIN_SESSION_SECRET` in production. Admin sessions are signed, HttpOnly and SameSite=Strict; uploaded images are stored under `ASSET_DIRECTORY` (default `./data/uploads`).
+The development-only default admin password is `local-development-only-change-me`. Change it in `.env`. Production startup requires an `ADMIN_PASSWORD` of at least 12 characters. Use a separate random `ADMIN_SESSION_SECRET` in production. Admin sessions are signed, HttpOnly and SameSite=Strict. Runtime SQLite data is stored under `data/` and excluded from Git. Uploaded assets are stored under `ASSET_DIRECTORY` (default `./data/uploads`) in per-game and per-page folders; see [Runtime data and asset storage](docs/RUNTIME-DATA.md).
 
 ## Tests
 ```bash
