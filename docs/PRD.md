@@ -114,7 +114,19 @@ Provide an admin-only authoring platform to create classic hidden-object games f
 - Public player API serves published snapshots only.
 - Editing draft does not change currently published gameplay.
 
-### FR-10 Storage
+### FR-10 Device gesture input (page-configured, optional)
+- Each page may independently declare whether it uses device motion and/or orientation input.
+- Supported gesture types for the initial capability: shake, tilt left/right, tilt forward/backward, flip upside down and rotate through a configured angle.
+- A page that does not declare sensor gestures must not request sensor access or listen for device sensor events.
+- Request access only when entering a page that requires it. Where the browser requires permission, trigger the request from a direct player tap (for example, an “Enable motion controls” action).
+- Explain why access is needed before requesting it. Do not repeatedly prompt when access is already granted or denied for the current browser session.
+- If permission is denied, the API is unavailable, or sensor readings are unusable, retain touch interaction and show a non-blocking fallback notice.
+- Do not request compass/magnetometer access unless a future page explicitly requires heading/direction.
+- Use configurable thresholds, smoothing and cooldown/debounce rules to prevent accidental or repeated gesture activation.
+- Emit normalized gesture events through a shared Device Input Manager; page-specific game logic maps configured gestures to actions.
+- Keep raw sensor readings local to the browser; do not persist or transmit them.
+
+### FR-11 Storage
 - SQLite for metadata and progress.
 - Local asset storage for development, behind a storage adapter.
 - JSON import/export and backup snapshots.
@@ -130,7 +142,7 @@ Provide an admin-only authoring platform to create classic hidden-object games f
 - Admin write endpoints require authentication and authorization.
 - Public endpoints expose published content only.
 - Use SQLite transactions and documented backup/restore.
-- Provide unit, integration and browser end-to-end tests.
+- Automated unit tests are the current test scope. Browser automation and browser-based end-to-end tests are deferred until explicitly approved.
 - Version game configuration schema from the beginning.
 
 ## 7. Acceptance criteria
@@ -145,12 +157,15 @@ Provide an admin-only authoring platform to create classic hidden-object games f
 - Next opens the configured target page, not merely the next array item.
 - Final page opens the configured completion screen.
 - Refresh/revisit restores saved progress for the same session.
+- Sensor-enabled pages request access only when entered; denied/unavailable sensors never block touch-based play.
+- Pages without configured gestures never request sensor access.
 
 ### Admin
 - Admin can create a game and designate its starting page.
 - Admin can create a page with a single background and hidden targets.
 - Admin can draw and edit all three hit-area shapes.
 - Admin can configure a page's next-page or final-completion action.
+- Admin can configure optional device gestures and map each gesture to a supported page action.
 - Admin can preview the page in the player runtime.
 - Invalid page references block publishing.
 - Published content remains unchanged when a draft is edited.
