@@ -12,7 +12,7 @@
 | M2 | Phaser player vertical slice | MERGED; device validation pending | [PR #2](https://github.com/choisiongwah/youhadgotmessage/pull/2) |
 | M3 | Page flow, progress persistence and resume API | MERGED; multi-page authoring remains | [PR #3](https://github.com/choisiongwah/youhadgotmessage/pull/3) |
 | M4 | Single-image visual editor | DONE | [PR #4](https://github.com/choisiongwah/youhadgotmessage/pull/4) |
-| M5 | Interactive layered scene editor | IN REVIEW | [PR #5](https://github.com/choisiongwah/youhadgotmessage/pull/5), CI and manual guide |
+| M5 | Interactive layered scene editor | DONE | [PR #5](https://github.com/choisiongwah/youhadgotmessage/pull/5), [CI run](https://github.com/choisiongwah/youhadgotmessage/actions/runs/49069077092) |
 | M6 | Publishing | NOT STARTED | Draft/published lifecycle and immutable snapshots |
 | M7 | Hardening | NOT STARTED | Asset validation, backups, mobile hardening and deployment |
 
