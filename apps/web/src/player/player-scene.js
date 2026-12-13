@@ -29,13 +29,7 @@ export class PlayerScene extends Phaser.Scene {
     
     this.createInteractiveArtwork();
     this.interactionOverlay=this.add.rectangle(width/2,height/2,width,height,0x101827,this.interactionStates['day-night']==='night'?0.34:0).setOrigin(0.5).setDepth(90);
-    this.page.targets.filter(t=>t.interaction).forEach(target=>{
-      const a=target.hitArea;
-      const x=a.type==='polygon'?a.points.reduce((sum,p)=>sum+p.x,0)/a.points.length:a.type==='rectangle'?a.x+a.width/2:a.x;
-      const y=a.type==='polygon'?a.points.reduce((sum,p)=>sum+p.y,0)/a.points.length:a.type==='rectangle'?a.y+a.height/2:a.y;
-      const label=this.add.text(x,y,this.interactionLabel(target),{fontFamily:'Arial',fontSize:'20px',fontStyle:'bold',color:'#fff8e8',align:'center',backgroundColor:'#382d22cc',padding:{x:9,y:6},wordWrap:{width:190}}).setOrigin(0.5).setDepth(60);
-      this.objects.set(target.id,label);
-    });
+    // Interaction hotspots remain invisible in normal play; only the artwork is shown.
     this.cameras.main.setBounds(0,0,width,height);
     this.cameras.main.setZoom(Math.min(this.scale.width/width,this.scale.height/height));
     this.cameras.main.centerOn(width/2,height/2);
@@ -43,9 +37,8 @@ export class PlayerScene extends Phaser.Scene {
     this.input.on('pointermove',p=>this.handlePointerMove(p));
     this.input.on('pointerup',p=>this.handlePointerUp(p));
     this.input.on('pointerupoutside',p=>this.handlePointerUp(p));
-    this.foundGraphics=this.add.graphics().setDepth(100);
     this.debugHitGraphics=this.add.graphics().setDepth(120).setVisible(false);
-    this.drawFoundMarkers(); this.refreshVisibility(); this.onReady?.(this);
+    this.refreshVisibility(); this.onReady?.(this);
   }
   getActivePointers(){return this.input.manager.pointers.filter(p=>p.isDown);}
   handlePointerDown(p){const active=this.getActivePointers();if(active.length>=2){this.drag=null;this.pinchDistance=distance(active[0],active[1]);this.pinchZoom=this.cameras.main.zoom;return;}this.drag={id:p.id,x:p.x,y:p.y,moved:false};}
@@ -58,7 +51,7 @@ export class PlayerScene extends Phaser.Scene {
       .sort((a,b)=>hitAreaSize(a.hitArea)-hitAreaSize(b.hitArea))[0];
     if(!target){this.onMiss?.();return false;}
     if(target.interaction){this.runInteraction(target);return true;}
-    if(target.required!==false&&!this.foundIds.has(target.id)){this.foundIds.add(target.id);this.drawFoundMarkers();this.refreshVisibility();this.onFound?.(target,this.foundIds.size);return true;}
+    if(target.required!==false&&!this.foundIds.has(target.id)){this.foundIds.add(target.id);this.refreshVisibility();this.onFound?.(target,this.foundIds.size);return true;}
     this.onMiss?.();return false;
   }
   runInteraction(target){
@@ -67,7 +60,6 @@ export class PlayerScene extends Phaser.Scene {
     const result=applyInteraction(def,this.interactionStates[def.id],{states:this.interactionStates,foundObjectIds:[...this.foundIds]});
     if(!result.ok){this.onInteraction?.({type:'blocked',target,message:def.blockedMessage??'You cannot use this yet.'},this);return;}
     if(result.state!==undefined)this.interactionStates[def.id]=result.state;
-    const visual=this.objects.get(target.id);if(visual?.setText)visual.setText(this.interactionLabel(target));
     if(target.id==='day-night')this.interactionOverlay.setFillStyle(0x101827,result.state === 'night' ? 0.34 : 0);
     this.updateInteractiveArtwork(true);
     if(result.modal){this.onInteraction?.({type:'inspect',target,modal:result.modal},this);}
@@ -80,10 +72,8 @@ export class PlayerScene extends Phaser.Scene {
     if(!config)return false;
     if(String(value)!==String(config.expected)){this.onInteraction?.({type:'password-error',target,message:config.failureMessage??'Incorrect code.'},this);return false;}
     this.interactionStates[target.interaction.id]=config.successState??'unlocked';
-    const visual=this.objects.get(target.id);if(visual?.setText)visual.setText(this.interactionLabel(target));
     this.refreshVisibility();this.updateInteractiveArtwork(true);this.onInteraction?.({type:'password-success',target},this);return true;
   }
-  interactionLabel(target){const def=target.interaction;const state=this.interactionStates[def.id]??def.initialState??'';return target.name+' · '+String(state).toUpperCase();}
   createInteractiveArtwork(){
     // Two hinged cupboard doors cover the cabinet in the background.
     this.cupboardLeft=this.add.container(600,475).setDepth(42);
@@ -162,7 +152,11 @@ export class PlayerScene extends Phaser.Scene {
     }
     if(this.debugHitGraphics?.visible)this.drawDebugHitAreas();
   }
-  drawFoundMarkers(){if(!this.foundGraphics)return;this.foundGraphics.clear();for(const target of this.page.targets){if(!this.foundIds.has(target.id))continue;const a=target.hitArea,x=hitAreaCenter(a).x,y=hitAreaCenter(a).y;this.foundGraphics.lineStyle(5,0x2f8064,.9).strokeCircle(x,y,36);}}
+  hideFoundTarget(id) {
+    const target=this.page.targets.find(item=>item.id===id);
+    if(!target)return;
+    if(target.layerId)this.objects.get(target.layerId)?.setVisible(false);
+  }
   setDebugHitAreas(enabled){this.debugHitGraphics?.setVisible(Boolean(enabled));if(enabled)this.drawDebugHitAreas();}
   drawDebugHitAreas(){
     if(!this.debugHitGraphics)return;
