@@ -14,10 +14,10 @@ export const demoGame = { id: 'demo-hidden-room', title: 'The Cosy Room', page: 
       "required": true,
       "hitArea": {
         "type": "ellipse",
-        "x": 258,
-        "y": 490,
-        "radiusX": 34,
-        "radiusY": 38
+        "x": 266,
+        "y": 422,
+        "radiusX": 32,
+        "radiusY": 42
       }
     },
     {
@@ -307,7 +307,7 @@ export const demoGame = { id: 'demo-hidden-room', title: 'The Cosy Room', page: 
       "name": "Final token",
       "required": true,
       "visibleWhen": { "type": "state_is", "objectId": "safe", "value": "unlocked" },
-      "hitArea": { "type": "ellipse", "x": 750, "y": 1080, "radiusX": 40, "radiusY": 40
+      "hitArea": { "type": "ellipse", "x": 770, "y": 900, "radiusX": 38, "radiusY": 36
       }
     }
   ],
