@@ -12,7 +12,7 @@ export class PlayerScene extends Phaser.Scene {
   preload() {
     const layers = [...(this.page.scene.layers ?? [])].sort((a,b) => (a.depth ?? 0) - (b.depth ?? 0));
     if (layers.length) layers.forEach((layer,i) => { if (layer.asset) this.load.image('layer-'+i, layer.asset); });
-    else if (this.page.scene.asset) this.load.image('page-scene', this.page.scene.asset);
+    else if (this.page.scene.asset) this.load.image('page-scene', this.page.scene.asset);\n    this.page.targets.forEach(t=>{if(t.interaction?.sound)this.load.audio('sound-'+t.id,t.interaction.sound);});
   }
   create() {
     const { width, height } = this.page.scene;
@@ -55,7 +55,7 @@ export class PlayerScene extends Phaser.Scene {
     this.onMiss?.();return false;
   }
   runInteraction(target){
-    const def=target.interaction;
+    const def=target.interaction;\n    if(def.sound&&this.cache.audio.exists('sound-'+target.id))this.sound.play('sound-'+target.id);
     const result=applyInteraction(def,this.interactionStates[def.id],{states:this.interactionStates,foundObjectIds:[...this.foundIds]});
     if(!result.ok){this.onInteraction?.({type:'blocked',target,message:def.blockedMessage??'You cannot use this yet.'},this);return;}
     if(result.state!==undefined)this.interactionStates[def.id]=result.state;

@@ -4,7 +4,7 @@ import { adminRequest } from './admin-api.js';
 import { EditorScene } from './editor-scene.js';
 
 const root = document.querySelector('#app');
-const state = { draft: null, pageIndex: 0, selectedId: null, selectedLayerId: null, tool: 'select', history: [], future: [], game: null, scene: null, dirty: false };
+const state = { draft: null, pageIndex: 0, selectedId: null, selectedLayerId: null, tool: 'select', history: [], future: [], game: null, scene: null, dirty: false, assets: [] };
 const currentPage = () => state.draft.pages[state.pageIndex];
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -19,7 +19,7 @@ function renderLogin(message='') {
   });
 }
 async function bootEditor() {
-  state.draft=await adminRequest('/api/admin/draft');
+  state.draft=await adminRequest('/api/admin/draft');\n  state.assets=(await adminRequest('/api/admin/assets')).assets;
   renderEditor();
   startCanvas();
 }
@@ -31,7 +31,7 @@ function renderEditor() {
         <aside class="admin-sidebar">
           <p class="admin-kicker">GAME SETTINGS</p><label>Game title<input id="game-title" value="${escapeHtml(state.draft.title)}"></label>
           <div class="admin-divider"></div><p class="admin-kicker">PAGE</p><label>Page title<input id="page-title" value="${escapeHtml(currentPage().title)}"></label>
-          <div class="admin-divider"></div><p class="admin-kicker">BACKGROUND IMAGE</p><label class="upload-zone" for="background-file"><span>＋</span><strong>Upload illustration</strong><small>PNG, JPG or WebP · max 6 MB</small></label><input id="background-file" type="file" accept="image/png,image/jpeg,image/webp" hidden><label class="upload-zone" for="layer-file"><span>＋</span><strong>Add transparent layer</strong><small>PNG or WebP · max 12 MB</small></label><input id="layer-file" type="file" accept="image/png,image/webp" hidden><div id="layer-list" class="target-items"></div>
+          <div class="admin-divider"></div><p class="admin-kicker">BACKGROUND IMAGE</p><label class="upload-zone" for="background-file"><span>＋</span><strong>Upload illustration</strong><small>PNG, JPG or WebP · max 6 MB</small></label><input id="background-file" type="file" accept="image/png,image/jpeg,image/webp" hidden><label class="upload-zone" for="layer-file"><span>＋</span><strong>Add transparent layer</strong><small>PNG or WebP · max 12 MB</small></label><input id="layer-file" type="file" accept="image/png,image/webp" hidden><div id="layer-list" class="target-items"></div><label class="upload-zone" for="audio-file"><span>♫</span><strong>Upload sound</strong><small>MP3, OGG or WAV · max 12 MB</small></label><input id="audio-file" type="file" accept="audio/mpeg,audio/ogg,audio/wav" hidden><div id="audio-list" class="target-items"></div>
           <div class="admin-divider"></div><p class="admin-kicker">HIT AREA TOOLS</p><div class="tool-grid"><button data-tool="select" class="tool active">↖ Select / Move</button><button data-tool="rectangle" class="tool">□ Rectangle</button><button data-tool="ellipse" class="tool">◯ Ellipse</button><button data-tool="polygon" class="tool">◇ Polygon</button></div><button id="finish-polygon" class="admin-quiet full">Finish polygon</button><p class="admin-hint">Drag to draw a shape. Select and drag an existing area to move it. For polygons, tap each corner then finish.</p>
           <div class="admin-divider"></div><div class="section-row"><p class="admin-kicker">HIDDEN OBJECTS</p><button id="add-target" class="add-button">＋ Add</button></div><div id="target-items" class="target-items"></div>
           <div id="target-properties" class="target-properties"></div>
@@ -49,13 +49,13 @@ function renderEditor() {
   root.querySelector('#finish-polygon').addEventListener('click',()=>{if(state.scene?.finishPolygon())refreshTargets();});
   root.querySelector('#add-target').addEventListener('click',()=>{snapshot();const id='target-'+crypto.randomUUID();currentPage().targets.push({id,name:'New object',required:true,hitArea:{type:'rectangle',x:Math.max(0,currentPage().scene.width/2-50),y:Math.max(0,currentPage().scene.height/2-50),width:100,height:100}});selectTarget(id);});
   root.querySelector('#background-file').addEventListener('change',uploadBackground);
-  root.querySelector('#layer-file').addEventListener('change',uploadLayer);
+  root.querySelector('#layer-file').addEventListener('change',uploadLayer);\n  root.querySelector('#audio-file').addEventListener('change',uploadAudio);
   root.querySelector('#undo').addEventListener('click',undo);
   root.querySelector('#redo').addEventListener('click',redo);
   root.querySelector('#save').addEventListener('click',saveDraft);
   root.querySelector('#logout').addEventListener('click',async()=>{await adminRequest('/api/admin/logout',{method:'POST'});location.reload();});
   root.querySelector('#preview').addEventListener('click',previewPage);
-  refreshTargets(); refreshLayers(); updateSaveState();
+  refreshTargets(); refreshLayers(); refreshAudioAssets(); updateSaveState();
 }
 function setTool(tool){state.tool=tool;root.querySelectorAll('[data-tool]').forEach((b)=>b.classList.toggle('active',b.dataset.tool===tool));}
 function startCanvas(){
@@ -141,7 +141,7 @@ function refreshLayers(){
   list.querySelector('#layer-down').addEventListener('click',()=>moveLayer(layers.indexOf(selected),-1));
 }
 function moveLayer(index,delta){const layers=currentPage().scene.layers??[];const next=index+delta;if(next<0||next>=layers.length)return;snapshot();[layers[index],layers[next]]=[layers[next],layers[index]];layers.forEach((layer,i)=>layer.depth=i+1);refreshLayers();startCanvas();}
-async function saveDraft(){
+async function uploadAudio(event){const file=event.target.files[0];if(!file)return;if(file.size>12*1024*1024){alert('Audio must be 12 MB or smaller.');return;}const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});try{await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type,originalName:file.name})});state.assets=(await adminRequest('/api/admin/assets')).assets;refreshAudioAssets();}catch(error){alert(error.message);}}\nfunction refreshAudioAssets(){const list=root.querySelector('#audio-list');if(!list)return;list.innerHTML=state.assets.filter(a=>a.mimeType.startsWith('audio/')).map(a=>'<div class="target-row"><span>♫</span><span>'+escapeHtml(a.originalName)+'</span><button data-sound="'+escapeHtml(a.id)+'">Use</button></div>').join('')||'<p class="admin-hint">No sound files uploaded yet.</p>';list.querySelectorAll('[data-sound]').forEach(button=>button.addEventListener('click',()=>{const target=currentPage().targets.find(t=>t.id===state.selectedId);if(!target){alert('Select an object first.');return;}snapshot();target.interaction??={id:target.id,kind:'toggle',initialState:'off',states:[{id:'off'},{id:'on'}],action:{type:'toggle_state'}};target.interaction.sound=state.assets.find(a=>a.id===button.dataset.sound)?.url;alert('Sound assigned to '+target.name+'. Save the draft to keep this change.');}));}\nasync function saveDraft(){
   try{await adminRequest('/api/admin/draft',{method:'PUT',body:JSON.stringify(state.draft)});state.dirty=false;updateSaveState();root.querySelector('#save-state').textContent='Saved just now';}
   catch(error){alert([error.message,...(error.details??[])].join('\n'));}
 }
