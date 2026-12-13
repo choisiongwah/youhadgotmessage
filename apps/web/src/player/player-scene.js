@@ -160,6 +160,7 @@ export class PlayerScene extends Phaser.Scene {
         if(layerVisual)layerVisual.setVisible(visible&&layer?.visible!==false&&!this.foundIds.has(target.id));
       }
     }
+    if(this.debugHitGraphics?.visible)this.drawDebugHitAreas();
   }
   drawFoundMarkers(){if(!this.foundGraphics)return;this.foundGraphics.clear();for(const target of this.page.targets){if(!this.foundIds.has(target.id))continue;const a=target.hitArea,x=hitAreaCenter(a).x,y=hitAreaCenter(a).y;this.foundGraphics.lineStyle(5,0x2f8064,.9).strokeCircle(x,y,36);}}
   setDebugHitAreas(enabled){this.debugHitGraphics?.setVisible(Boolean(enabled));if(enabled)this.drawDebugHitAreas();}
