@@ -32,7 +32,8 @@ export class PlayerScene extends Phaser.Scene {
     // Interaction hotspots remain invisible in normal play; only the artwork is shown.
     this.cameras.main.setBounds(0,0,width,height);
     this.resetView();
-    this.scale.on('resize', () => this.resetView());
+    // Phaser updates the camera viewport on resize. Preserve zoom and scroll so a
+    // responsive layout change does not snap the player's current pan position.
     this.input.on('pointerdown',p=>this.handlePointerDown(p));
     this.input.on('pointermove',p=>this.handlePointerMove(p));
     this.input.on('pointerup',p=>this.handlePointerUp(p));
