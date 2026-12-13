@@ -28,7 +28,7 @@ export class PlayerScene extends Phaser.Scene {
     });
     
     this.createInteractiveArtwork();
-    this.interactionOverlay=this.add.rectangle(width/2,height/2,width,height,0x101827,this.interactionStates['day-night']==='night'?0.34:0).setOrigin(0.5).setDepth(90);
+    this.interactionOverlay=this.add.rectangle(width/2,height/2,width,height,0x101827,1).setOrigin(0.5).setDepth(90).setAlpha(this.interactionStates['day-night']==='night'?0.34:0);
     // Interaction hotspots remain invisible in normal play; only the artwork is shown.
     this.cameras.main.setBounds(0,0,width,height);
     this.resetView();
@@ -61,12 +61,18 @@ export class PlayerScene extends Phaser.Scene {
     const result=applyInteraction(def,this.interactionStates[def.id],{states:this.interactionStates,foundObjectIds:[...this.foundIds]});
     if(!result.ok){this.onInteraction?.({type:'blocked',target,message:def.blockedMessage??'You cannot use this yet.'},this);return;}
     if(result.state!==undefined)this.interactionStates[def.id]=result.state;
-    if(target.id==='day-night')this.interactionOverlay.setFillStyle(0x101827,result.state === 'night' ? 0.34 : 0);
+    if(target.id==='day-night')this.setDayNightMode(result.state);
     this.updateInteractiveArtwork(true);
     if(result.modal){this.onInteraction?.({type:'inspect',target,modal:result.modal},this);}
     else if(result.password){this.onInteraction?.({type:'password',target,password:result.password},this);}
     else this.onInteraction?.({type:'changed',target,state:result.state},this);
     this.refreshVisibility();
+  }
+  setDayNightMode(state){
+    if(!this.interactionOverlay)return;
+    const alpha=state==='night'?0.34:0;
+    this.tweens.killTweensOf(this.interactionOverlay);
+    this.tweens.add({targets:this.interactionOverlay,alpha,duration:260,ease:'Sine.easeInOut'});
   }
   submitPassword(targetId,value){
     const target=this.page.targets.find(t=>t.id===targetId),config=target?.interaction?.password;
