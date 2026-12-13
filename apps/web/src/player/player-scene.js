@@ -27,7 +27,7 @@ export class PlayerScene extends Phaser.Scene {
       this.objects.set(layer.id, image);
     });
     
-    this.interactionOverlay=this.add.rectangle(width/2,height/2,width,height,0x101827,0).setOrigin(0.5).setDepth(90);
+    this.interactionOverlay=this.add.rectangle(width/2,height/2,width,height,0x101827,this.interactionStates['day-night']==='night'?0.34:0).setOrigin(0.5).setDepth(90);
     this.page.targets.filter(t=>t.interaction).forEach(target=>{
       const a=target.hitArea;
       const x=a.type==='polygon'?a.points.reduce((sum,p)=>sum+p.x,0)/a.points.length:a.type==='rectangle'?a.x+a.width/2:a.x;
