@@ -57,7 +57,7 @@ Update this file when work starts/completes. Every phase should have a status, d
 - [x] Add shared game configuration validation for stable page IDs and explicit navigation targets.
 - [x] Add environment example and local data gitignore.
 - [x] Add Node.js built-in unit test setup; no browser test dependencies.
-- [ ] Add repository/service layer before feature persistence is implemented.
+- [x] Add initial repository/service separation for system health checks before feature persistence is implemented.
 - [ ] Verify clean clone -> install -> run workflow.
 - [ ] Run build and unit tests in a Node/pnpm environment.
 
