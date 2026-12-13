@@ -42,7 +42,10 @@ export function renderPlayerShell(root, game, options = {}) {
     const bounds = thumbnailBounds(target.hitArea);
     const scale = Math.min(38 / Math.max(1, bounds.width), 38 / Math.max(1, bounds.height));
     const pageScene = game.page.scene;
-    const image = pageScene.asset ? 'background-image:url(' + escapeHtml(pageScene.asset) + ');background-size:' + (pageScene.width * scale) + 'px ' + (pageScene.height * scale) + 'px;background-position:' + (22 - bounds.centerX * scale) + 'px ' + (22 - bounds.centerY * scale) + 'px' : '';
+    const layerAsset = pageScene.layers?.find(layer => layer.id === target.layerId)?.asset;
+    const exactAsset = target.id === 'brass-key' ? '/assets/target-brass-key.svg' : layerAsset;
+    const source = exactAsset ?? pageScene.asset;
+    const image = source ? 'background-image:url(' + escapeHtml(source) + ');background-size:' + (pageScene.width * scale) + 'px ' + (pageScene.height * scale) + 'px;background-position:' + (22 - bounds.centerX * scale) + 'px ' + (22 - bounds.centerY * scale) + 'px' : '';
     return '<div class="target-chip" data-target="' + escapeHtml(target.id) + '"><span class="target-thumb" style="' + image + '" aria-hidden="true"></span><span>' + escapeHtml(target.name) + '</span></div>';
   }).join('');
 
