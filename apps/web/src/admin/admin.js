@@ -174,6 +174,8 @@ function refreshTargets(){
   ['#visibility-condition','#visibility-object','#visibility-value'].forEach(selector=>panel.querySelector(selector).addEventListener('change',saveVisibility));
   panel.querySelector('#target-name').addEventListener('change',e=>{snapshot();target.name=e.target.value;refreshTargets();});
   panel.querySelector('#target-required').addEventListener('change',e=>{snapshot();target.required=e.target.checked;});
+  if(target.hitArea.type==='rectangle')panel.querySelector('#target-required').insertAdjacentHTML('afterend','<button id="convert-polygon" class="admin-quiet full">Convert hit area to polygon</button>');
+  panel.querySelector('#convert-polygon')?.addEventListener('click',()=>{const a=target.hitArea;snapshot();target.hitArea={type:'polygon',points:[{x:a.x,y:a.y},{x:a.x+a.width,y:a.y},{x:a.x+a.width,y:a.y+a.height},{x:a.x,y:a.y+a.height}]};refreshTargets();state.scene?.renderAreas();});
   panel.querySelector('#delete-target').addEventListener('click',()=>{snapshot();currentPage().targets=currentPage().targets.filter(t=>t.id!==target.id);state.selectedId=null;refreshTargets();state.scene?.renderAreas();});
   state.scene?.renderAreas();
 }
