@@ -32,7 +32,7 @@ export class PlayerScene extends Phaser.Scene {
       const a=target.hitArea;
       const x=a.type==='polygon'?a.points.reduce((sum,p)=>sum+p.x,0)/a.points.length:a.type==='rectangle'?a.x+a.width/2:a.x;
       const y=a.type==='polygon'?a.points.reduce((sum,p)=>sum+p.y,0)/a.points.length:a.type==='rectangle'?a.y+a.height/2:a.y;
-      const label=this.add.text(x,y,this.interactionLabel(target),{fontFamily:'Arial',fontSize:'20px',fontStyle:'bold',color:'#fff8e8',align:'center',backgroundColor:'#382d22cc',padding:{x:9,y:6},wordWrap:{width:190}}).setOrigin(0.5).setDepth(60);
+  interactionLabel(target){const def=target.interaction;const state=this.interactionStates[def.id]??def.initialState??'';return target.name+' · '+String(state).toUpperCase();}
       this.objects.set(target.id,label);
     });
     this.cameras.main.setBounds(0,0,width,height);
