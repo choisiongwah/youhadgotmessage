@@ -176,7 +176,7 @@ function refreshTargets(){
   panel.querySelector('#delete-target').addEventListener('click',()=>{snapshot();currentPage().targets=currentPage().targets.filter(t=>t.id!==target.id);state.selectedId=null;refreshTargets();state.scene?.renderAreas();});
   state.scene?.renderAreas();
 }
-function selectTarget(id){state.selectedId=id;refreshTargets();state.scene?.renderAreas();}
+function selectTarget(id){state.selectedId=id;refreshTargets();if(id)state.scene?.focusTarget(id);else state.scene?.renderAreas();}
 async function uploadBackground(event){
   const file=event.target.files[0];if(!file)return;
   if(file.size>6*1024*1024){alert('Image must be 6 MB or smaller.');return;}
