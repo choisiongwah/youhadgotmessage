@@ -2,7 +2,7 @@
 
 **Project:** You Had Got Message  
 **Baseline:** 2026-12-13  
-**Current overall status:** M0 and M1 complete; M2 player vertical slice implemented on feature/m2-player-slice, CI passed; manual Android Chrome and physical sensor validation remain outstanding.
+**Current overall status:** M0 and M1 complete; M2 implementation is in review with device validation outstanding; M3 player persistence API is under development on feature/m3-page-flow.
 
 ## Phase summary
 | Phase | Scope | Status | Exit evidence |
@@ -10,7 +10,7 @@
 | M0 | PRD, design brief, architecture decisions, phase tracker | DONE | Baseline recorded |
 | M1 | JavaScript workspace, Vite, Express, SQLite migrations, shared validation and unit tests | DONE | [Successful CI run](https://github.com/choisiongwah/youhadgotmessage/actions/runs/49049661904) |
 | M2 | Phaser player vertical slice | IN PROGRESS | [M2 implementation branch](https://github.com/choisiongwah/youhadgotmessage/tree/feature/m2-player-slice); [CI passed](https://github.com/choisiongwah/youhadgotmessage/actions/runs/49050601161); manual mobile validation pending |
-| M3 | Page flow, completion button and resume | NOT STARTED | Explicit page routing and progress restore tests |
+| M3 | Page flow, completion button and resume | IN PROGRESS | Player game/session/progress APIs and repository tests added; multi-page player UI integration remains |
 | M4 | Single-image visual editor | NOT STARTED | Admin creates and previews page without coding |
 | M5 | Layered scene editor | NOT STARTED | Transforms, z-order and target hit testing verified |
 | M6 | Admin publishing and version snapshots | NOT STARTED | Draft/published isolation tests |
@@ -51,10 +51,13 @@
 - [ ] Manual Android Chrome test and physical sensor validation.
 
 ## M3 — Page flow and progress
-- [ ] Multiple pages per game and designated start page.
-- [ ] Configured target page by stable ID and final completion screen.
-- [ ] Anonymous player session and progress persistence.
-- [ ] Resume last incomplete page.
+- [x] Database schema for games, pages, anonymous sessions and per-page progress.
+- [x] Published game lookup and designated start-page data API.
+- [x] Anonymous session creation and resume lookup API.
+- [x] Persist and validate found target IDs; reject incomplete page completion.
+- [x] Explicit server-side advance endpoint uses configured target page ID, never display order.
+- [ ] Multi-page seed/content authoring and player UI integration.
+- [ ] API route integration tests and full milestone regression.
 
 ## M4 — Single-image editor
 - [ ] Admin shell, authentication, background upload and hidden-object editor.
