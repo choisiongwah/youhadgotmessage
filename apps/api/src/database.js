@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const migrationsDirectory = new URL('../migrations/', import.meta.url);
+const migrations = ['001_initial', '002_player_progress'];
 
 export function openDatabase(databasePath) {
   if (databasePath !== ':memory:') {
@@ -25,16 +26,18 @@ export function runMigrations(db) {
     )
   `);
 
-  const migrationPath = new URL('001_initial.sql', migrationsDirectory);
-  const migrationSql = readFileSync(fileURLToPath(migrationPath), 'utf8');
-  const alreadyApplied = db.prepare(
-    'SELECT 1 FROM schema_migrations WHERE version = ?'
-  ).get('001_initial');
+  for (const version of migrations) {
+    const alreadyApplied = db.prepare(
+      'SELECT 1 FROM schema_migrations WHERE version = ?'
+    ).get(version);
 
-  if (!alreadyApplied) {
+    if (alreadyApplied) continue;
+
+    const migrationPath = new URL(`${version}.sql`, migrationsDirectory);
+    const migrationSql = readFileSync(fileURLToPath(migrationPath), 'utf8');
     const apply = db.transaction(() => {
       db.exec(migrationSql);
-      db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run('001_initial');
+      db.prepare('INSERT INTO schema_migrations (version) VALUES (?)').run(version);
     });
     apply();
   }
