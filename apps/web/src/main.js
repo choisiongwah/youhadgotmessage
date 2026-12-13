@@ -5,7 +5,8 @@ import { createDeviceInputManager } from './player/device-input-manager.js';
 import { renderPlayerShell } from './player/player-ui.js';
 
 const root = document.querySelector('#app');
-const SESSION_KEY = 'yhm:demo-hidden-room:session';\nconst interactionKey = (pageId) => 'yhm:demo-hidden-room:interactions:' + pageId;
+const SESSION_KEY = 'yhm:demo-hidden-room:session';
+const interactionKey = (pageId) => 'yhm:demo-hidden-room:interactions:' + pageId;
 
 async function requestJson(url, options) {
   const response = await fetch(url, {
@@ -44,9 +45,12 @@ async function bootstrap() {
     page = demoGame.page;
   }
 
-  const pageGame = { ...game, page };\n  let interactionStates = {};\n  try { interactionStates = JSON.parse(localStorage.getItem(interactionKey(page.id)) ?? '{}'); } catch { localStorage.removeItem(interactionKey(page.id)); }
+  const pageGame = { ...game, page };
+  let interactionStates = {};
+  try { interactionStates = JSON.parse(localStorage.getItem(interactionKey(page.id)) ?? '{}'); } catch { localStorage.removeItem(interactionKey(page.id)); }
   const ui = renderPlayerShell(root, pageGame, {
-    initialFoundIds: foundTargetIds,\n    onInteractionState: (states) => localStorage.setItem(interactionKey(page.id), JSON.stringify(states)),
+    initialFoundIds: foundTargetIds,
+    onInteractionState: (states) => localStorage.setItem(interactionKey(page.id), JSON.stringify(states)),
     onProgress: (ids, completed) => {
       if (!session) return;
       return requestJson('/api/player/sessions/' + encodeURIComponent(session.id) + '/progress', {
