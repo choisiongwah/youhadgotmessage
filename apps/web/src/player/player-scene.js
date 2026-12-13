@@ -2,12 +2,12 @@ import Phaser from 'phaser';
 import { pointInHitArea, createInteractionState, applyInteraction, isObjectVisible } from '@yhm/shared';
 
 export class PlayerScene extends Phaser.Scene {
-  constructor({ page, foundTargetIds = [], onFound, onMiss, onReady, onInteraction }) {
+  constructor({ page, foundTargetIds = [], interactionStates = {}, onFound, onMiss, onReady, onInteraction }) {
     super({ key: 'PlayerScene' });
     Object.assign(this, { page, onFound, onMiss, onReady, onInteraction });
     this.foundIds = new Set(foundTargetIds);
     this.drag = null; this.pinchDistance = null; this.pinchZoom = null; this.objects = new Map();
-    this.interactionStates = createInteractionState(page.targets.filter((t) => t.interaction).map((t) => t.interaction));
+    this.interactionStates = createInteractionState(page.targets.filter((t) => t.interaction).map((t) => t.interaction), interactionStates);
   }
   preload() {
     const layers = [...(this.page.scene.layers ?? [])].sort((a,b) => (a.depth ?? 0) - (b.depth ?? 0));
@@ -75,6 +75,7 @@ export class PlayerScene extends Phaser.Scene {
     if(!config)return false;
     if(String(value)!==String(config.expected)){this.onInteraction?.({type:'password-error',target,message:config.failureMessage??'Incorrect code.'},this);return false;}
     this.interactionStates[target.interaction.id]=config.successState??'unlocked';
+    const visual=this.objects.get(target.id);if(visual?.setText)visual.setText(this.interactionLabel(target));
     this.refreshVisibility();this.onInteraction?.({type:'password-success',target},this);return true;
   }
   interactionLabel(target){const def=target.interaction;const state=this.interactionStates[def.id]??def.initialState??'';return target.name+'\\n'+String(state).toUpperCase();}
