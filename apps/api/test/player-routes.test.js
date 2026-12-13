@@ -25,7 +25,7 @@ test('player routes load game, create/resume session, persist targets and comple
     assert.equal(createResponse.status, 201);
     const session = await createResponse.json();
 
-    const targetIds = game.pages[0].targets.map((target) => target.id);
+    const targetIds = game.pages[0].targets.filter((target) => target.required !== false).map((target) => target.id);
     const saveResponse = await fetch(baseUrl + `/api/player/sessions/${session.id}/progress`, {
       method: 'PUT', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ pageId: game.start_page_id, foundTargetIds: targetIds, completed: true }),

@@ -41,7 +41,7 @@ test('progress rejects unknown targets and cannot complete an unfinished page', 
 test('a completed final page returns a completed game instead of advancing by array order', () => {
   const { db, repository } = setup();
   const session = repository.createSession('demo-hidden-room');
-  const allTargets = repository.getGame('demo-hidden-room').pages[0].targets.map((target) => target.id);
+  const allTargets = repository.getGame('demo-hidden-room').pages[0].targets.filter((target) => target.required !== false).map((target) => target.id);
   repository.saveProgress(session.id, 'cosy-room', allTargets, true);
   const result = repository.advance(session.id);
   assert.equal(result.completed, true);

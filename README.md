@@ -41,3 +41,8 @@ pnpm test:unit
 pnpm build
 ```
 Browser automation and Playwright remain deferred. M4 does not include publishing or layered-scene editing; those are M5–M6.
+
+
+## Interactive scene authoring
+
+The M5 interaction schema and worked example are documented in [`docs/INTERACTIVE-SCENE-EDITOR-MANUAL.html`](docs/INTERACTIVE-SCENE-EDITOR-MANUAL.html). The example configuration is [`docs/examples/mystery-room.interactions.json`](docs/examples/mystery-room.interactions.json). Interactive scene definitions are data-driven; the shared interaction runtime evaluates state changes and safe declarative conditions without executing game-authored JavaScript.

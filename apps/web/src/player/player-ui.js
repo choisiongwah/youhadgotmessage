@@ -8,7 +8,7 @@ export function renderPlayerShell(root, game, options = {}) {
       </header>
       <section class="intro"><p class="eyebrow">Look closely</p><h2>Find the little things</h2><p>Find all ${game.page.targets.filter((target) => target.required !== false).length} hidden objects on this page.</p></section>
       <section class="target-panel" aria-label="Objects to find">
-        <div class="target-heading"><strong>Find these</strong><span id="progress-label">0 of 5 found</span></div>
+        <div class="target-heading"><strong>Find these</strong><span id="progress-label">0 of ${game.page.targets.filter((target) => target.required !== false).length} found</span></div>
         <div id="target-list" class="target-list"></div>
       </section>
       <section class="scene-section" aria-label="Hidden object scene">
@@ -22,7 +22,7 @@ export function renderPlayerShell(root, game, options = {}) {
         </div>
       </section>
       <footer class="player-footer"><span>Take your time. There is no timer.</span><span>Made for curious eyes</span></footer>
-      <div id="finish-screen" class="finish-screen hidden" role="dialog" aria-modal="true"><div class="finish-card"><span class="completion-sparkle">✦</span><p class="eyebrow">Adventure complete</p><h2>You found everything!</h2><p>Every little detail has been discovered. Well done.</p><button id="play-again" class="primary-button">Play again</button></div></div>
+      <div id="interaction-dialog" class="interaction-dialog hidden" role="dialog" aria-modal="true"><div class="interaction-card"><button id="interaction-close" class="interaction-close" aria-label="Close">×</button><div id="interaction-content"></div></div></div><div id="finish-screen" class="finish-screen hidden" role="dialog" aria-modal="true"><div class="finish-card"><span class="completion-sparkle">✦</span><p class="eyebrow">Adventure complete</p><h2>You found everything!</h2><p>Every little detail has been discovered. Well done.</p><button id="play-again" class="primary-button">Play again</button></div></div>
     </div>`;
 
   const list = root.querySelector('#target-list');
@@ -34,6 +34,8 @@ export function renderPlayerShell(root, game, options = {}) {
   const found = new Set(options.initialFoundIds ?? []);
   let scene = null;
   let progressSavePromise = Promise.resolve();
+  const dialog=root.querySelector('#interaction-dialog');
+  root.querySelector('#interaction-close').addEventListener('click',()=>dialog.classList.add('hidden'));
 
   list.innerHTML = targets.map((target) =>
     '<div class="target-chip" data-target="' + escapeHtml(target.id) + '"><span class="target-dot"></span><span>' + escapeHtml(target.name) + '</span></div>'
@@ -78,7 +80,7 @@ export function renderPlayerShell(root, game, options = {}) {
       status.classList.remove('miss');
       status.classList.add('success');
       const completed = found.size === targets.length;
-      progressSavePromise = Promise.resolve(options.onProgress?.([...found], completed)).catch(() => {
+      progressSavePromise = Promise.resolve(options.onProgress?.([...found], completed)).catch((error) => {
         status.textContent = 'Progress could not be saved. Check your connection.';
         throw error;
       });
@@ -90,6 +92,14 @@ export function renderPlayerShell(root, game, options = {}) {
       status.classList.add('miss');
     },
     setStatus(message) { status.textContent = message; },
+    onInteraction(event, scene) {
+      const content=root.querySelector('#interaction-content');
+      if(event.type==='inspect'){content.innerHTML='<p class="eyebrow">A closer look</p><h2>'+escapeHtml(event.modal.title??'')+'</h2><p>'+escapeHtml(event.modal.body??'')+'</p>';dialog.classList.remove('hidden');}
+      else if(event.type==='password'){content.innerHTML='<p class="eyebrow">Locked</p><h2>'+escapeHtml(event.target.name)+'</h2><p>Enter the code to unlock it.</p><form id="safe-form"><input name="code" inputmode="numeric" autocomplete="off" aria-label="Passcode" required><button class="primary-button">Unlock</button><p id="safe-error" role="status"></p></form>';dialog.classList.remove('hidden');content.querySelector('#safe-form').addEventListener('submit',e=>{e.preventDefault();const ok=scene.submitPassword(event.target.id,new FormData(e.currentTarget).get('code'));if(!ok)content.querySelector('#safe-error').textContent=event.password.failureMessage??'Incorrect code.';});}
+      else if(event.type==='blocked')status.textContent=event.message;
+      else if(event.type==='changed')status.textContent=event.target.name+' changed.';
+      else if(event.type==='password-success'){status.textContent='Unlocked!';dialog.classList.add('hidden');}
+    },
   };
 }
 

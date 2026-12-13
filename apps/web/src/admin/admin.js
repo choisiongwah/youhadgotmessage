@@ -4,7 +4,7 @@ import { adminRequest } from './admin-api.js';
 import { EditorScene } from './editor-scene.js';
 
 const root = document.querySelector('#app');
-const state = { draft: null, pageIndex: 0, selectedId: null, tool: 'select', history: [], future: [], game: null, scene: null, dirty: false };
+const state = { draft: null, pageIndex: 0, selectedId: null, selectedLayerId: null, tool: 'select', history: [], future: [], game: null, scene: null, dirty: false, assets: [] };
 const currentPage = () => state.draft.pages[state.pageIndex];
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -20,6 +20,7 @@ function renderLogin(message='') {
 }
 async function bootEditor() {
   state.draft=await adminRequest('/api/admin/draft');
+  state.assets=(await adminRequest('/api/admin/assets')).assets;
   renderEditor();
   startCanvas();
 }
@@ -31,7 +32,7 @@ function renderEditor() {
         <aside class="admin-sidebar">
           <p class="admin-kicker">GAME SETTINGS</p><label>Game title<input id="game-title" value="${escapeHtml(state.draft.title)}"></label>
           <div class="admin-divider"></div><p class="admin-kicker">PAGE</p><label>Page title<input id="page-title" value="${escapeHtml(currentPage().title)}"></label>
-          <div class="admin-divider"></div><p class="admin-kicker">BACKGROUND IMAGE</p><label class="upload-zone" for="background-file"><span>＋</span><strong>Upload illustration</strong><small>PNG, JPG or WebP · max 6 MB</small></label><input id="background-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <div class="admin-divider"></div><p class="admin-kicker">BACKGROUND IMAGE</p><label class="upload-zone" for="background-file"><span>＋</span><strong>Upload illustration</strong><small>PNG, JPG or WebP · max 6 MB</small></label><input id="background-file" type="file" accept="image/png,image/jpeg,image/webp" hidden><label class="upload-zone" for="layer-file"><span>＋</span><strong>Add transparent layer</strong><small>PNG or WebP · max 12 MB</small></label><input id="layer-file" type="file" accept="image/png,image/webp" hidden><div id="layer-list" class="target-items"></div><label class="upload-zone" for="audio-file"><span>♫</span><strong>Upload sound</strong><small>MP3, OGG or WAV · max 12 MB</small></label><input id="audio-file" type="file" accept="audio/mpeg,audio/ogg,audio/wav" hidden><div id="audio-list" class="target-items"></div><label class="upload-zone" for="font-file"><span>Aa</span><strong>Upload font</strong><small>WOFF2 · max 12 MB</small></label><input id="font-file" type="file" accept="font/woff2,.woff2" hidden><div id="font-list" class="target-items"></div>
           <div class="admin-divider"></div><p class="admin-kicker">HIT AREA TOOLS</p><div class="tool-grid"><button data-tool="select" class="tool active">↖ Select / Move</button><button data-tool="rectangle" class="tool">□ Rectangle</button><button data-tool="ellipse" class="tool">◯ Ellipse</button><button data-tool="polygon" class="tool">◇ Polygon</button></div><button id="finish-polygon" class="admin-quiet full">Finish polygon</button><p class="admin-hint">Drag to draw a shape. Select and drag an existing area to move it. For polygons, tap each corner then finish.</p>
           <div class="admin-divider"></div><div class="section-row"><p class="admin-kicker">HIDDEN OBJECTS</p><button id="add-target" class="add-button">＋ Add</button></div><div id="target-items" class="target-items"></div>
           <div id="target-properties" class="target-properties"></div>
@@ -49,12 +50,15 @@ function renderEditor() {
   root.querySelector('#finish-polygon').addEventListener('click',()=>{if(state.scene?.finishPolygon())refreshTargets();});
   root.querySelector('#add-target').addEventListener('click',()=>{snapshot();const id='target-'+crypto.randomUUID();currentPage().targets.push({id,name:'New object',required:true,hitArea:{type:'rectangle',x:Math.max(0,currentPage().scene.width/2-50),y:Math.max(0,currentPage().scene.height/2-50),width:100,height:100}});selectTarget(id);});
   root.querySelector('#background-file').addEventListener('change',uploadBackground);
+  root.querySelector('#layer-file').addEventListener('change',uploadLayer);
+  root.querySelector('#audio-file').addEventListener('change',uploadAudio);
+  root.querySelector('#font-file').addEventListener('change',uploadFont);
   root.querySelector('#undo').addEventListener('click',undo);
   root.querySelector('#redo').addEventListener('click',redo);
   root.querySelector('#save').addEventListener('click',saveDraft);
   root.querySelector('#logout').addEventListener('click',async()=>{await adminRequest('/api/admin/logout',{method:'POST'});location.reload();});
   root.querySelector('#preview').addEventListener('click',previewPage);
-  refreshTargets(); updateSaveState();
+  refreshTargets(); refreshLayers(); refreshAudioAssets(); refreshFontAssets(); updateSaveState();
 }
 function setTool(tool){state.tool=tool;root.querySelectorAll('[data-tool]').forEach((b)=>b.classList.toggle('active',b.dataset.tool===tool));}
 function startCanvas(){
@@ -68,11 +72,52 @@ function startCanvas(){
 }
 function refreshTargets(){
   const list=root.querySelector('#target-items');if(!list)return;
-  list.innerHTML=currentPage().targets.map(t=>`<button class="target-row ${t.id===state.selectedId?'selected':''}" data-id="${escapeHtml(t.id)}"><span class="target-number">⌖</span><span>${escapeHtml(t.name)}</span><span class="target-type">${t.hitArea.type}</span></button>`).join('')||'<p class="admin-empty">No hidden objects yet. Draw a hit area on the image.</p>';
+  list.innerHTML=currentPage().targets.map(t=>`<button class="target-row ${t.id===state.selectedId?'selected':''}" data-id="${escapeHtml(t.id)}"><span class="target-number">⌖</span><span>${escapeHtml(t.name)}</span><span class="target-type">${t.interaction?.kind??t.hitArea.type}</span></button>`).join('')||'<p class="admin-empty">No hidden objects yet. Draw a hit area on the image.</p>';
   list.querySelectorAll('[data-id]').forEach(b=>b.addEventListener('click',()=>selectTarget(b.dataset.id)));
-  const target=currentPage().targets.find(t=>t.id===state.selectedId), panel=root.querySelector('#target-properties');
+  const target=currentPage().targets.find(t=>t.id===state.selectedId),panel=root.querySelector('#target-properties');
   if(!target){panel.innerHTML='';return;}
-  panel.innerHTML=`<div class="section-row"><p class="admin-kicker">SELECTED OBJECT</p><button id="delete-target" class="delete-button">Delete</button></div><label>Object name<input id="target-name" value="${escapeHtml(target.name)}"></label><label class="check-label"><input id="target-required" type="checkbox" ${target.required?'checked':''}> Required to complete page</label>`;
+  target.interaction ??= null;
+  panel.innerHTML=`<div class="section-row"><p class="admin-kicker">SELECTED OBJECT</p><button id="delete-target" class="delete-button">Delete</button></div>
+    <label>Object name<input id="target-name" value="${escapeHtml(target.name)}"></label>
+    <label class="check-label"><input id="target-required" type="checkbox" ${target.required?'checked':''}> Required to complete page</label>
+    <div class="admin-divider"></div><p class="admin-kicker">BEHAVIOUR</p>
+    <label>Interaction type<select id="interaction-kind"><option value="">Hidden object only</option><option value="container">Container (open / close)</option><option value="toggle">Toggle (on / off)</option><option value="inspect">Inspect / read clue</option><option value="password">Passcode lock</option></select></label>
+    <div id="interaction-fields"></div>`;
+  const kind=target.interaction?.kind??'';
+  panel.querySelector('#interaction-kind').value=kind;
+  const fields=panel.querySelector('#interaction-fields');
+  const renderFields=()=>{
+    const type=panel.querySelector('#interaction-kind').value;
+    if(!type){fields.innerHTML='';return;}
+    const def=target.interaction??{id:target.id,kind:type,initialState:type==='password'?'locked':type==='toggle'?'off':'closed',states:type==='toggle'?[{id:'off'},{id:'on'}]:[{id:'closed'},{id:'open'}],action:{type:type==='inspect'?'inspect':type==='password'?'password':'toggle_state'}};
+    target.interaction=def;def.kind=type;def.id=target.id;
+    if(type==='inspect'){def.action={type:'inspect'};def.modal??={title:target.name,body:'Add the clue or message shown to the player.'};fields.innerHTML=`<label>Modal heading<input id="interaction-title" value="${escapeHtml(def.modal.title)}"></label><label>Clue / message<textarea id="interaction-body" rows="3">${escapeHtml(def.modal.body)}</textarea></label>`;}
+    else if(type==='password'){def.action={type:'password'};def.password??={expected:'1234',successState:'unlocked',failureMessage:'Incorrect code.'};fields.innerHTML=`<label>Passcode<input id="interaction-code" value="${escapeHtml(def.password.expected)}"></label><label>Wrong code message<input id="interaction-failure" value="${escapeHtml(def.password.failureMessage)}"></label>`;}
+    else {def.action={type:'toggle_state'};def.states=type==='toggle'?[{id:'off'},{id:'on'}]:[{id:'closed'},{id:'open'}];def.initialState??=def.states[0].id;fields.innerHTML=`<label>Initial state<select id="interaction-initial"><option value="${def.states[0].id}">${def.states[0].id}</option><option value="${def.states[1].id}">${def.states[1].id}</option></select></label>`;fields.querySelector('#interaction-initial').value=def.initialState;}
+    fields.querySelectorAll('input,textarea,select').forEach(el=>el.addEventListener('change',()=>{
+      snapshot();
+      if(el.id==='interaction-title')def.modal.title=el.value;
+      if(el.id==='interaction-body')def.modal.body=el.value;
+      if(el.id==='interaction-code')def.password.expected=el.value;
+      if(el.id==='interaction-failure')def.password.failureMessage=el.value;
+      if(el.id==='interaction-initial')def.initialState=el.value;
+    }));
+  };
+  panel.querySelector('#interaction-kind').addEventListener('change',()=>{snapshot();const type=panel.querySelector('#interaction-kind').value;target.interaction=type?{id:target.id,kind:type}:null;renderFields();refreshTargets();});
+  if(kind)renderFields();
+  fields.insertAdjacentHTML('beforeend','<div class="admin-divider"></div><p class="admin-kicker">INTERACTION CONDITION</p><label>Allow interaction when<select id="interaction-condition"><option value="">Always</option><option value="object_found">An object has been found</option><option value="state_is">Another object is in a state</option></select></label><label>Object ID<input id="condition-object" placeholder="e.g. brass-key"></label><label>Required state (state_is only)<input id="condition-value" placeholder="e.g. open"></label>');
+  const condition=target.interaction?.condition??null;
+  panel.querySelector('#interaction-condition').value=condition?.type??'';
+  panel.querySelector('#condition-object').value=condition?.objectId??'';
+  panel.querySelector('#condition-value').value=condition?.value??'';
+  const saveCondition=()=>{if(!target.interaction){alert('Choose an interaction type first.');return;}const type=panel.querySelector('#interaction-condition').value;const objectId=panel.querySelector('#condition-object').value.trim();const value=panel.querySelector('#condition-value').value.trim();snapshot();if(!type)delete target.interaction.condition;else if(objectId)target.interaction.condition=type==='object_found'?{type,objectId}:{type,objectId,value};};
+  ['#interaction-condition','#condition-object','#condition-value'].forEach(selector=>panel.querySelector(selector).addEventListener('change',saveCondition));
+  panel.insertAdjacentHTML('beforeend','<div class="admin-divider"></div><p class="admin-kicker">VISIBILITY CONDITION</p><label>Show object when<select id="visibility-condition"><option value="">Always visible</option><option value="object_found">An object has been found</option><option value="state_is">Another object is in a state</option></select></label><label>Object ID<input id="visibility-object" placeholder="e.g. drawer"></label><label>Required state<input id="visibility-value" placeholder="e.g. open"></label>');
+  panel.querySelector('#visibility-condition').value=target.visibleWhen?.type??'';
+  panel.querySelector('#visibility-object').value=target.visibleWhen?.objectId??'';
+  panel.querySelector('#visibility-value').value=target.visibleWhen?.value??'';
+  const saveVisibility=()=>{const type=panel.querySelector('#visibility-condition').value;const objectId=panel.querySelector('#visibility-object').value.trim();const value=panel.querySelector('#visibility-value').value.trim();snapshot();if(!type)delete target.visibleWhen;else if(objectId)target.visibleWhen=type==='object_found'?{type,objectId}:{type,objectId,value};};
+  ['#visibility-condition','#visibility-object','#visibility-value'].forEach(selector=>panel.querySelector(selector).addEventListener('change',saveVisibility));
   panel.querySelector('#target-name').addEventListener('change',e=>{snapshot();target.name=e.target.value;refreshTargets();});
   panel.querySelector('#target-required').addEventListener('change',e=>{snapshot();target.required=e.target.checked;});
   panel.querySelector('#delete-target').addEventListener('click',()=>{snapshot();currentPage().targets=currentPage().targets.filter(t=>t.id!==target.id);state.selectedId=null;refreshTargets();state.scene?.renderAreas();});
@@ -86,10 +131,36 @@ async function uploadBackground(event){
   try{
     const result=await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type})});
     const image=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=result.asset;});
-    snapshot();currentPage().scene={mode:'single-image',asset:result.asset,width:image.naturalWidth,height:image.naturalHeight};
+    snapshot();currentPage().scene={mode:'single-image',asset:result.asset,width:image.naturalWidth,height:image.naturalHeight,layers:currentPage().scene.layers??[]};
     if(state.game){state.game.destroy(true);state.game=null;}startCanvas();root.querySelector('#empty-scene').classList.add('hidden');
   }catch(error){alert(error.message);}
 }
+async function uploadLayer(event){
+  const file=event.target.files[0];if(!file)return;
+  if(file.size>12*1024*1024){alert('Layer image must be 12 MB or smaller.');return;}
+  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});
+  try{const result=await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type,originalName:file.name})});let animation=null;if(confirm('Is this image a spritesheet animation?')){const frameWidth=Number(prompt('Frame width in pixels','128'));const frameHeight=Number(prompt('Frame height in pixels','128'));const frameRate=Number(prompt('Frames per second','8'));if(frameWidth>0&&frameHeight>0&&frameRate>0)animation={frameWidth,frameHeight,frameRate,repeat:-1};}snapshot();const page=currentPage();page.scene.layers??=[];page.scene.layers.push({id:'layer-'+crypto.randomUUID(),name:file.name.replace(/\.[^.]+$/,''),asset:result.asset,assetId:result.id,x:0,y:0,depth:page.scene.layers.length+1,scaleX:1,scaleY:1,rotation:0,visible:true,animation});refreshLayers();startCanvas();}
+  catch(error){alert(error.message);}
+}
+function refreshLayers(){
+  const list=root.querySelector('#layer-list');if(!list)return;
+  const layers=currentPage().scene.layers??[];
+  list.innerHTML=layers.map((layer,index)=>'<button class="target-row '+(layer.id===state.selectedLayerId?'selected':'')+'" data-layer="'+index+'"><span class="target-number">▧</span><span>'+escapeHtml(layer.name)+'</span></button>').join('');
+  list.querySelectorAll('[data-layer]').forEach(b=>b.addEventListener('click',()=>{state.selectedLayerId=layers[Number(b.dataset.layer)].id;refreshLayers();}));
+  const selected=layers.find(layer=>layer.id===state.selectedLayerId);
+  if(!selected){list.insertAdjacentHTML('beforeend','<p class="admin-hint">Select a layer to edit its position and scale.</p>');return;}
+  list.insertAdjacentHTML('beforeend','<div class="target-properties"><p class="admin-kicker">LAYER TRANSFORM</p><label>X<input id="layer-x" type="number" value="'+selected.x+'"></label><label>Y<input id="layer-y" type="number" value="'+selected.y+'"></label><label>Scale X<input id="layer-sx" type="number" step="0.1" value="'+selected.scaleX+'"></label><label>Scale Y<input id="layer-sy" type="number" step="0.1" value="'+selected.scaleY+'"></label><label>Rotation (degrees)<input id="layer-rotation" type="number" value="'+(selected.rotation*180/Math.PI)+'"></label><label class="check-label"><input id="layer-visible" type="checkbox" '+(selected.visible?'checked':'')+'> Visible</label><div class="section-row"><button id="layer-up" class="admin-quiet">Move forward ↑</button><button id="layer-down" class="admin-quiet">Move backward ↓</button></div></div>');
+  const bind=(id,key,convert=value=>Number(value))=>list.querySelector('#'+id).addEventListener('change',e=>{snapshot();selected[key]=convert(e.target.value);startCanvas();});
+  bind('layer-x','x');bind('layer-y','y');bind('layer-sx','scaleX');bind('layer-sy','scaleY');bind('layer-rotation','rotation',value=>Number(value)*Math.PI/180);
+  list.querySelector('#layer-visible').addEventListener('change',e=>{snapshot();selected.visible=e.target.checked;startCanvas();});
+  list.querySelector('#layer-up').addEventListener('click',()=>moveLayer(layers.indexOf(selected),1));
+  list.querySelector('#layer-down').addEventListener('click',()=>moveLayer(layers.indexOf(selected),-1));
+}
+function moveLayer(index,delta){const layers=currentPage().scene.layers??[];const next=index+delta;if(next<0||next>=layers.length)return;snapshot();[layers[index],layers[next]]=[layers[next],layers[index]];layers.forEach((layer,i)=>layer.depth=i+1);refreshLayers();startCanvas();}
+async function uploadAudio(event){const file=event.target.files[0];if(!file)return;if(file.size>12*1024*1024){alert('Audio must be 12 MB or smaller.');return;}const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});try{await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type,originalName:file.name})});state.assets=(await adminRequest('/api/admin/assets')).assets;refreshAudioAssets();}catch(error){alert(error.message);}}
+function refreshAudioAssets(){const list=root.querySelector('#audio-list');if(!list)return;list.innerHTML=state.assets.filter(a=>a.mimeType.startsWith('audio/')).map(a=>'<div class="target-row"><span>♫</span><span>'+escapeHtml(a.originalName)+'</span><button data-sound="'+escapeHtml(a.id)+'">Use</button></div>').join('')||'<p class="admin-hint">No sound files uploaded yet.</p>';list.querySelectorAll('[data-sound]').forEach(button=>button.addEventListener('click',()=>{const target=currentPage().targets.find(t=>t.id===state.selectedId);if(!target){alert('Select an object first.');return;}snapshot();target.interaction??={id:target.id,kind:'toggle',initialState:'off',states:[{id:'off'},{id:'on'}],action:{type:'toggle_state'}};target.interaction.sound=state.assets.find(a=>a.id===button.dataset.sound)?.url;target.interaction.soundAssetId=button.dataset.sound;alert('Sound assigned to '+target.name+'. Save the draft to keep this change.');}));}
+async function uploadFont(event){const file=event.target.files[0];if(!file)return;if(file.size>12*1024*1024){alert('Font must be 12 MB or smaller.');return;}const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});try{await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:'font/woff2',originalName:file.name})});state.assets=(await adminRequest('/api/admin/assets')).assets;refreshFontAssets();}catch(error){alert(error.message);}}
+function refreshFontAssets(){const list=root.querySelector('#font-list');if(!list)return;list.innerHTML=state.assets.filter(a=>a.mimeType==='font/woff2').map(a=>'<div class="target-row"><span>Aa</span><span>'+escapeHtml(a.originalName)+'</span></div>').join('')||'<p class="admin-hint">No WOFF2 fonts uploaded yet.</p>';}
 async function saveDraft(){
   try{await adminRequest('/api/admin/draft',{method:'PUT',body:JSON.stringify(state.draft)});state.dirty=false;updateSaveState();root.querySelector('#save-state').textContent='Saved just now';}
   catch(error){alert([error.message,...(error.details??[])].join('\n'));}
