@@ -120,7 +120,7 @@ function startCanvas(){
   if(!page.scene.asset)return;
   root.querySelector('#empty-scene').classList.add('hidden');
   state.game=new Phaser.Game({type:Phaser.AUTO,parent:'editor-canvas',backgroundColor:'#27231f',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH,width:page.scene.width,height:page.scene.height},render:{antialias:true},scene:[]});
-  state.game.scene.add('EditorScene',new EditorScene({draft:state.draft,onSelect:(id)=>selectTarget(id,true),onChange:()=>{snapshot();refreshTargets();},onSelectLayer:(id)=>{state.selectedLayerId=id;refreshLayers();},onLayerChange:(phase)=>{if(phase==='before')snapshot();else{refreshLayers();refreshTargets();}},getTool:()=>state.tool,getSelectedId:()=>state.selectedId,getSelectedLayerId:()=>state.selectedLayerId}),true);
+  state.game.scene.add('EditorScene',new EditorScene({draft:state.draft,onSelect:selectTarget,onChange:()=>{snapshot();refreshTargets();},onSelectLayer:(id)=>{state.selectedLayerId=id;refreshLayers();},onLayerChange:(phase)=>{if(phase==='before')snapshot();else{refreshLayers();refreshTargets();}},getTool:()=>state.tool,getSelectedId:()=>state.selectedId,getSelectedLayerId:()=>state.selectedLayerId}),true);
   state.scene=state.game.scene.getScene('EditorScene');
 }
 function refreshTargets(){
