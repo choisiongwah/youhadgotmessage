@@ -2,7 +2,7 @@
 
 **Project:** You Had Got Message  
 **Baseline:** 2026-12-13  
-**Current overall status:** M0 complete; M1 foundation files committed to `feature/m1-foundation`; local install and execution validation still pending.
+**Current overall status:** M0 and M1 complete on `feature/m1-foundation`. GitHub Actions validation passed on 2026-12-13.
 
 Update this file when work starts/completes. Every phase should have a status, deliverable, validation evidence and blockers. Do not mark a phase complete merely because files exist; run its acceptance checks.
 
@@ -17,7 +17,7 @@ Update this file when work starts/completes. Every phase should have a status, d
 | Phase | Scope | Status | Exit evidence |
 |---|---|---|---|
 | M0 | PRD, design brief, architecture decisions, phase tracker | DONE | Baseline approved to proceed |
-| M1 | JavaScript workspace, Vite, Express, SQLite migrations, shared validation and unit tests | IN PROGRESS | Clean install, build, API health check, unit tests |
+| M1 | JavaScript workspace, Vite, Express, SQLite migrations, shared validation and unit tests | DONE | [GitHub Actions run](https://github.com/choisiongwah/youhadgotmessage/actions/runs/49049661904): install, unit tests, API/SQLite health smoke check and build all passed |
 | M2 | Phaser player vertical slice | NOT STARTED | Android Chrome gameplay and coordinate tests |
 | M3 | Page flow, completion button and resume | NOT STARTED | Explicit page routing and progress restore tests |
 | M4 | Single-image visual editor | NOT STARTED | Admin creates and previews page without coding |
@@ -58,8 +58,10 @@ Update this file when work starts/completes. Every phase should have a status, d
 - [x] Add environment example and local data gitignore.
 - [x] Add Node.js built-in unit test setup; no browser test dependencies.
 - [x] Add initial repository/service separation for system health checks before feature persistence is implemented.
-- [ ] Verify clean clone -> install -> run workflow.
-- [ ] Run build and unit tests in a Node/pnpm environment.
+- [x] Verify clean clone -> dependency installation in GitHub Actions.
+- [x] Run unit tests in GitHub Actions.
+- [x] Start Express API and verify `/api/health` reports database `ok`.
+- [x] Build all workspace packages in GitHub Actions.
 
 ### M2 — Player vertical slice
 - [ ] Phaser bootstrap and responsive portrait viewport.
