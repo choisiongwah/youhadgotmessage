@@ -24,6 +24,14 @@ export class PlayerScene extends Phaser.Scene {
       this.objects.set(layer.id, image);
     });
     else if (this.textures.exists('page-scene')) this.add.image(0,0,'page-scene').setOrigin(0).setDisplaySize(width,height);
+    this.interactionOverlay=this.add.rectangle(width/2,height/2,width,height,0x101827,0).setOrigin(0.5).setDepth(90);
+    this.page.targets.filter(t=>t.interaction).forEach(target=>{
+      const a=target.hitArea;
+      const x=a.type==='polygon'?a.points.reduce((sum,p)=>sum+p.x,0)/a.points.length:a.type==='rectangle'?a.x+a.width/2:a.x;
+      const y=a.type==='polygon'?a.points.reduce((sum,p)=>sum+p.y,0)/a.points.length:a.type==='rectangle'?a.y+a.height/2:a.y;
+      const label=this.add.text(x,y,this.interactionLabel(target),{fontFamily:'Arial',fontSize:'20px',fontStyle:'bold',color:'#fff8e8',align:'center',backgroundColor:'#382d22cc',padding:{x:9,y:6},wordWrap:{width:190}}).setOrigin(0.5).setDepth(60);
+      this.objects.set(target.id,label);
+    });
     this.cameras.main.setBounds(0,0,width,height);
     this.cameras.main.setZoom(Math.min(this.scale.width/width,this.scale.height/height));
     this.cameras.main.centerOn(width/2,height/2);
@@ -51,6 +59,8 @@ export class PlayerScene extends Phaser.Scene {
     const result=applyInteraction(def,this.interactionStates[def.id],{states:this.interactionStates,foundObjectIds:[...this.foundIds]});
     if(!result.ok){this.onInteraction?.({type:'blocked',target,message:def.blockedMessage??'You cannot use this yet.'},this);return;}
     if(result.state!==undefined)this.interactionStates[def.id]=result.state;
+    const visual=this.objects.get(target.id);if(visual?.setText)visual.setText(this.interactionLabel(target));
+    if(target.id==='day-night')this.interactionOverlay.setFillStyle(0x101827,result.state==='night'?.34:0);
     if(result.modal){this.onInteraction?.({type:'inspect',target,modal:result.modal},this);}
     else if(result.password){this.onInteraction?.({type:'password',target,password:result.password},this);}
     else this.onInteraction?.({type:'changed',target,state:result.state},this);
@@ -63,6 +73,7 @@ export class PlayerScene extends Phaser.Scene {
     this.interactionStates[target.interaction.id]=config.successState??'unlocked';
     this.refreshVisibility();this.onInteraction?.({type:'password-success',target},this);return true;
   }
+  interactionLabel(target){const def=target.interaction;const state=this.interactionStates[def.id]??def.initialState??'';return target.name+'\\n'+String(state).toUpperCase();}
   refreshVisibility(){
     const context={states:this.interactionStates,foundObjectIds:[...this.foundIds]};
     for(const target of this.page.targets){const image=this.objects.get(target.id);if(image)image.setVisible(isObjectVisible(target,context));}
