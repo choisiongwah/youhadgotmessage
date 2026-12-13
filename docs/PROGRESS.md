@@ -68,6 +68,10 @@ Update this file when work starts/completes. Every phase should have a status, d
 - [ ] Implement polygon/rectangle/ellipse hit detection.
 - [ ] Correct/wrong tap feedback.
 - [ ] Camera zoom/pan and coordinate conversion.
+- [ ] Shared Device Input Manager for page-configured shake/tilt/flip/rotation gestures.
+- [ ] Permission-on-demand flow with tap-triggered request where required.
+- [ ] Touch fallback for denied, unsupported or unavailable sensors.
+- [ ] Unit tests for gesture thresholds, smoothing, cooldown and permission-state handling using simulated readings.
 - [ ] Completion panel and explicit Next button.
 - [ ] Android Chrome test.
 - [ ] Coordinate tests at multiple viewport sizes and zoom levels.
@@ -134,6 +138,7 @@ Update this file when work starts/completes. Every phase should have a status, d
 | 2026-12-13 | Configured start page and stable page-ID navigation | Confirmed |
 | 2026-12-13 | Save/resume player progress | Confirmed |
 | 2026-12-13 | Unit tests only; defer browser automation and Playwright | Confirmed |
+| 2026-12-13 | Optional device gestures configured per page; permission-on-demand and touch fallback | Confirmed |
 
 ## Working agreement
 
