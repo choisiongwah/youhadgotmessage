@@ -1,0 +1,61 @@
+name: M1 foundation checks
+
+on:
+  push:
+    branches:
+      - main
+      - feature/m1-foundation
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  foundation:
+    name: Install, unit tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+          run_install: false
+
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Run unit tests
+        run: pnpm test:unit
+
+      - name: Smoke-test API startup and SQLite health
+        env:
+          HOST: 127.0.0.1
+          API_PORT: 3187
+          DATABASE_PATH: /tmp/yhm-m1-smoke.sqlite
+          CORS_ORIGIN: http://localhost:5173
+        run: |
+          node apps/api/src/server.js > /tmp/yhm-api.log 2>&1 &
+          API_PID=$!
+          trap 'kill "$API_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:3187/api/health > /tmp/yhm-health.json; then
+              break
+            fi
+            sleep 1
+          done
+          cat /tmp/yhm-health.json
+          grep -q '"status":"ok"' /tmp/yhm-health.json
+          grep -q '"database":"ok"' /tmp/yhm-health.json
+
+      - name: Build workspace
+        run: pnpm build

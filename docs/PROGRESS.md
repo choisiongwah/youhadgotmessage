@@ -2,7 +2,7 @@
 
 **Project:** You Had Got Message  
 **Baseline:** 2026-12-13  
-**Current overall status:** M0 documentation baseline created; implementation not started.
+**Current overall status:** M0 and M1 complete on `feature/m1-foundation`. GitHub Actions validation passed on 2026-12-13.
 
 Update this file when work starts/completes. Every phase should have a status, deliverable, validation evidence and blockers. Do not mark a phase complete merely because files exist; run its acceptance checks.
 
@@ -16,14 +16,20 @@ Update this file when work starts/completes. Every phase should have a status, d
 
 | Phase | Scope | Status | Exit evidence |
 |---|---|---|---|
-| M0 | PRD, design brief, architecture decisions, phase tracker | IN PROGRESS | User review and accepted baseline |
-| M1 | JavaScript monorepo, Vite, Express, SQLite, shared config | NOT STARTED | Clean install, build, API health check, migrations |
+| M0 | PRD, design brief, architecture decisions, phase tracker | DONE | Baseline approved to proceed |
+| M1 | JavaScript workspace, Vite, Express, SQLite migrations, shared validation and unit tests | DONE | [GitHub Actions run](https://github.com/choisiongwah/youhadgotmessage/actions/runs/49049661904): install, unit tests, API/SQLite health smoke check and build all passed |
 | M2 | Phaser player vertical slice | NOT STARTED | Android Chrome gameplay and coordinate tests |
 | M3 | Page flow, completion button and resume | NOT STARTED | Explicit page routing and progress restore tests |
 | M4 | Single-image visual editor | NOT STARTED | Admin creates and previews page without coding |
 | M5 | Layered scene editor | NOT STARTED | Transforms, z-order and target hit testing verified |
 | M6 | Admin publishing and version snapshots | NOT STARTED | Draft/published isolation tests |
 | M7 | Mobile hardening, backups and deployment | NOT STARTED | E2E suite, restore test and deployment smoke test |
+
+## Testing policy
+
+- Automated unit tests only for the current development phase.
+- Browser automation, Playwright and browser-based end-to-end tests are deferred.
+- Do not add browser-test dependencies unless the user changes this decision.
 
 ## Detailed checklist
 
@@ -44,15 +50,18 @@ Update this file when work starts/completes. Every phase should have a status, d
 - [ ] Resolve remaining PRD open questions.
 
 ### M1 — Foundation
-- [ ] Create pnpm workspace and JavaScript package boundaries.
-- [ ] Configure Vite frontend.
-- [ ] Configure Express API.
-- [ ] Add SQLite database adapter and migrations.
-- [ ] Add repository/service layer.
-- [ ] Add shared game config schema and runtime validation.
-- [ ] Add environment example and local data gitignore.
-- [ ] Add scripts for dev, build, test and database migration.
-- [ ] Verify clean clone -> install -> run workflow.
+- [x] Create pnpm workspace and JavaScript package boundaries.
+- [x] Configure Vite frontend shell.
+- [x] Configure Express API and health endpoint.
+- [x] Add SQLite database bootstrap and idempotent initial migration.
+- [x] Add shared game configuration validation for stable page IDs and explicit navigation targets.
+- [x] Add environment example and local data gitignore.
+- [x] Add Node.js built-in unit test setup; no browser test dependencies.
+- [x] Add initial repository/service separation for system health checks before feature persistence is implemented.
+- [x] Verify clean clone -> dependency installation in GitHub Actions.
+- [x] Run unit tests in GitHub Actions.
+- [x] Start Express API and verify `/api/health` reports database `ok`.
+- [x] Build all workspace packages in GitHub Actions.
 
 ### M2 — Player vertical slice
 - [ ] Phaser bootstrap and responsive portrait viewport.
@@ -61,6 +70,10 @@ Update this file when work starts/completes. Every phase should have a status, d
 - [ ] Implement polygon/rectangle/ellipse hit detection.
 - [ ] Correct/wrong tap feedback.
 - [ ] Camera zoom/pan and coordinate conversion.
+- [ ] Shared Device Input Manager for page-configured shake/tilt/flip/rotation gestures.
+- [ ] Permission-on-demand flow with tap-triggered request where required.
+- [ ] Touch fallback for denied, unsupported or unavailable sensors.
+- [ ] Unit tests for gesture thresholds, smoothing, cooldown and permission-state handling using simulated readings.
 - [ ] Completion panel and explicit Next button.
 - [ ] Android Chrome test.
 - [ ] Coordinate tests at multiple viewport sizes and zoom levels.
@@ -126,6 +139,8 @@ Update this file when work starts/completes. Every phase should have a status, d
 | 2026-12-13 | Completion message with explicit Next button | Confirmed |
 | 2026-12-13 | Configured start page and stable page-ID navigation | Confirmed |
 | 2026-12-13 | Save/resume player progress | Confirmed |
+| 2026-12-13 | Unit tests only; defer browser automation and Playwright | Confirmed |
+| 2026-12-13 | Optional device gestures configured per page; permission-on-demand and touch fallback | Confirmed |
 
 ## Working agreement
 

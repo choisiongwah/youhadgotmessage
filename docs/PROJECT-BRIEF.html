@@ -236,6 +236,20 @@ footer{max-width:1100px;margin:auto;padding:0 20px 40px;color:var(--muted);font-
 └── README.md</pre>
 </section>
 
+
+<section id="device-input">
+<h2>6A. Optional device gesture input</h2>
+<p>Device gestures are opt-in and configured independently for each page. Pages may map shake, tilt left/right, tilt forward/backward, flip upside down or a configured rotation gesture to page-specific actions.</p>
+<ul>
+<li>Use a shared Device Input Manager to normalize browser sensor events and emit game-level gesture events.</li>
+<li>Request sensor access only when entering a page that has configured gesture input. If the browser requires permission, trigger its request from a direct player tap after explaining why access is needed.</li>
+<li>Permission denial, unsupported sensors or unusable readings must never block play; retain touch controls and show a non-blocking fallback message.</li>
+<li>Use thresholds, smoothing and cooldowns to prevent accidental triggers. Do not request compass access unless a future page specifically needs it.</li>
+<li>Keep raw sensor readings on-device; do not persist or transmit them.</li>
+<li>Unit-test gesture recognition with simulated sensor readings. Browser automation and Playwright are deferred; unit tests are the current automated test scope.</li>
+</ul>
+</section>
+
 <section id="phases">
 <h2>7. Delivery phases and definition of done</h2>
 <table><tr><th>Phase</th><th>Deliverable</th><th>Exit criteria</th></tr>
@@ -246,7 +260,7 @@ footer{max-width:1100px;margin:auto;padding:0 20px 40px;color:var(--muted);font-
 <tr><td>M4 · Single-image editor</td><td>Upload background, create objects, draw polygon/rectangle/ellipse hit areas, save and preview.</td><td>Admin can create a playable page without editing JSON/code.</td></tr>
 <tr><td>M5 · Layered editor</td><td>Layer import, transform, ordering, visibility and target-layer association.</td><td>Layered page renders and hit testing remains correct after transforms.</td></tr>
 <tr><td>M6 · Publishing/admin</td><td>Game/page management, validation, draft/published snapshots and public links.</td><td>Draft edits cannot alter a published version until republished.</td></tr>
-<tr><td>M7 · Hardening</td><td>Mobile polish, upload validation, backups, tests, PWA and deployment readiness.</td><td>Critical browser tests and restore/backup checks pass.</td></tr>
+<tr><td>M7 · Hardening</td><td>Mobile polish, upload validation, backups, unit tests, PWA and deployment readiness.</td><td>Unit tests and restore/backup checks pass; browser automation is deferred.</td></tr>
 </table>
 </section>
 

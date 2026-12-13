@@ -25,4 +25,27 @@ The HTML brief is intended to be opened directly from GitHub for convenient revi
 
 ## Current status
 
-Planning and documentation baseline. Implementation has not started.
+M1 foundation is being assembled on `feature/m1-foundation`. This branch currently contains the workspace skeleton, Vite web shell, Express API, SQLite migration bootstrap, shared configuration validation and unit tests. Gameplay and the admin editor have not started.
+
+## Local development
+
+Requirements: Node.js 18.16.1 or newer and pnpm 9.15.4.
+
+```bash
+corepack enable
+pnpm install
+cp .env.example .env
+pnpm dev
+```
+
+The web shell is served at `http://localhost:5173`; the API health endpoint is `http://localhost:3000/api/health`.
+
+## Tests
+
+Run automated unit tests only:
+
+```bash
+pnpm test:unit
+```
+
+Browser automation, Playwright and browser-based end-to-end tests are intentionally deferred. No browser test suite is included in this milestone.

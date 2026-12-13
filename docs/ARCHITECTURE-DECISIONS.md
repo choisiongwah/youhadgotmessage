@@ -35,3 +35,14 @@ When all required objects are found, show the page completion message and a Next
 ## ADR-009 — Draft and immutable published snapshots
 **Status:** Accepted  
 Admin edits drafts. Publishing validates and creates an immutable snapshot. Public game endpoints serve published snapshots only.
+
+
+## ADR-010 — Optional page-configured device gestures
+**Status:** Accepted
+
+Device motion and orientation are optional inputs configured independently per page. A shared Device Input Manager detects supported gestures (shake, tilt, flip and configured rotation) and emits normalized game events; page configuration maps those events to page actions. Sensor access is requested only when entering a page that requires it, and any browser-required permission prompt must be initiated by a direct player gesture. Denial, unsupported hardware or unusable readings must never block touch-based play. Do not request compass access unless explicitly needed. Apply filtering, thresholds and cooldowns. Raw sensor readings remain on-device and are not persisted or transmitted.
+
+## ADR-011 — Unit tests only for current test scope
+**Status:** Accepted
+
+Use automated unit tests for the current development scope. Browser automation, Playwright and browser-based end-to-end tests are deferred unless the user explicitly changes this decision. Unit-test sensor gesture recognition with simulated readings; physical-device sensor validation can be a later manual acceptance activity if approved.
