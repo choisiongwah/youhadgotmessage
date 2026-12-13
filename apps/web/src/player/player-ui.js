@@ -37,9 +37,13 @@ export function renderPlayerShell(root, game, options = {}) {
   const dialog=root.querySelector('#interaction-dialog');
   root.querySelector('#interaction-close').addEventListener('click',()=>dialog.classList.add('hidden'));
 
-  list.innerHTML = targets.map((target) =>
-    '<div class="target-chip" data-target="' + escapeHtml(target.id) + '"><span class="target-dot"></span><span>' + escapeHtml(target.name) + '</span></div>'
-  ).join('');
+  list.innerHTML = targets.map((target) => {
+    const bounds = thumbnailBounds(target.hitArea);
+    const scale = Math.min(38 / Math.max(1, bounds.width), 38 / Math.max(1, bounds.height));
+    const scene = game.page.scene;
+    const image = scene.asset ? 'background-image:url(' + JSON.stringify(scene.asset) + ');background-size:' + (scene.width * scale) + 'px ' + (scene.height * scale) + 'px;background-position:' + (22 - bounds.centerX * scale) + 'px ' + (22 - bounds.centerY * scale) + 'px' : '';
+    return '<div class="target-chip" data-target="' + escapeHtml(target.id) + '"><span class="target-thumb" style="' + image + '" aria-hidden="true"></span><span>' + escapeHtml(target.name) + '</span></div>';
+  }).join('');
 
   function updateProgress() {
     progress.textContent = found.size + ' of ' + targets.length + ' found';
@@ -101,6 +105,14 @@ export function renderPlayerShell(root, game, options = {}) {
       else if(event.type==='password-success'){status.textContent='Unlocked!';dialog.classList.add('hidden');}
     },
   };
+}
+
+function thumbnailBounds(area) {
+  if (area.type === 'rectangle') return { width: area.width, height: area.height, centerX: area.x + area.width / 2, centerY: area.y + area.height / 2 };
+  if (area.type === 'ellipse') return { width: area.radiusX * 2, height: area.radiusY * 2, centerX: area.x, centerY: area.y };
+  const xs = area.points.map(point => point.x), ys = area.points.map(point => point.y);
+  const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
+  return { width: right - left, height: bottom - top, centerX: (left + right) / 2, centerY: (top + bottom) / 2 };
 }
 
 function escapeHtml(value) {
