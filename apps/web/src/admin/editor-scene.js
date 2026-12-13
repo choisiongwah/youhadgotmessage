@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 
 export class EditorScene extends Phaser.Scene {
-  constructor({ draft, onSelect, onChange, getTool, getSelectedId }) {
+  constructor({ draft, onSelect, onChange, onSelectLayer=()=>{}, onLayerChange=()=>{}, getTool, getSelectedId, getSelectedLayerId=()=>null }) {
     super('EditorScene');
-    Object.assign(this, { draft, onSelect, onChange, getTool, getSelectedId });
+    Object.assign(this, { draft, onSelect, onChange, onSelectLayer, onLayerChange, getTool, getSelectedId, getSelectedLayerId });
+    this.layerObjects = new Map();
     this.drag = null;
     this.graphics = null;
     this.vertices = [];
@@ -19,7 +20,7 @@ export class EditorScene extends Phaser.Scene {
     this.graphics = this.add.graphics();
     const config=this.draft.pages[0].scene;
     if(this.textures.exists('editor-background'))this.add.image(0,0,'editor-background').setOrigin(0).setDisplaySize(config.width,config.height).setDepth(0);
-    (config.layers??[]).forEach((layer,index)=>{if(!this.textures.exists('editor-layer-'+index))return;const image=layer.animation?this.add.sprite(layer.x??0,layer.y??0,'editor-layer-'+index,0).setOrigin(0).setDepth(layer.depth??index+1):this.add.image(layer.x??0,layer.y??0,'editor-layer-'+index).setOrigin(0).setDepth(layer.depth??index+1);image.setScale(layer.scaleX??1,layer.scaleY??1).setRotation(layer.rotation??0).setVisible(layer.visible!==false);if(layer.animation){const key='editor-layer-animation-'+index;if(!this.anims.exists(key))this.anims.create({key,frames:this.anims.generateFrameNumbers('editor-layer-'+index),frameRate:layer.animation.frameRate??8,repeat:layer.animation.repeat??-1});image.play(key);}});
+    (config.layers??[]).forEach((layer,index)=>{if(!this.textures.exists('editor-layer-'+index))return;const image=layer.animation?this.add.sprite(layer.x??0,layer.y??0,'editor-layer-'+index,0).setOrigin(0).setDepth(layer.depth??index+1):this.add.image(layer.x??0,layer.y??0,'editor-layer-'+index).setOrigin(0).setDepth(layer.depth??index+1);image.setScale(layer.scaleX??1,layer.scaleY??1).setRotation(layer.rotation??0).setVisible(layer.visible!==false);if(layer.animation){const key='editor-layer-animation-'+index;if(!this.anims.exists(key))this.anims.create({key,frames:this.anims.generateFrameNumbers('editor-layer-'+index),frameRate:layer.animation.frameRate??8,repeat:layer.animation.repeat??-1});image.play(key);}this.layerObjects.set(layer.id,image);});
     this.input.on('pointerdown', (pointer) => this.pointerDown(pointer));
     this.input.on('pointermove', (pointer) => this.pointerMove(pointer));
     this.input.on('pointerup', (pointer) => this.pointerUp(pointer));
@@ -45,12 +46,15 @@ export class EditorScene extends Phaser.Scene {
     }
     const target = [...this.draft.pages[0].targets].reverse().find((item) => hit(item.hitArea, point));
     this.onSelect(target?.id ?? null);
-    if (target) this.drag = { start: point, current: point, targetId: target.id, original: structuredClone(target.hitArea), tool: 'move' };
+    if (target) { this.drag = { start: point, current: point, targetId: target.id, original: structuredClone(target.hitArea), tool: 'move' }; return; }
+    const layer=[...(this.draft.pages[0].scene.layers??[])].reverse().find(item=>item.visible!==false&&this.layerObjects.get(item.id)?.getBounds().contains(point.x,point.y));
+    if(layer){this.onSelectLayer(layer.id);this.drag={start:point,current:point,layerId:layer.id,original:{x:layer.x??0,y:layer.y??0},tool:'move-layer'};}
   }
 
   pointerMove(pointer) {
     if (!this.drag) return;
     this.drag.current = { x: pointer.worldX, y: pointer.worldY };
+    if(this.drag.tool==='move-layer'){const object=this.layerObjects.get(this.drag.layerId);if(object)object.setPosition(this.drag.original.x+this.drag.current.x-this.drag.start.x,this.drag.original.y+this.drag.current.y-this.drag.start.y);}
     this.renderAreas();
   }
 
@@ -59,6 +63,7 @@ export class EditorScene extends Phaser.Scene {
     const drag = this.drag;
     this.drag = null;
     const end = { x: pointer.worldX, y: pointer.worldY };
+    if(drag.tool==='move-layer'){const layer=this.draft.pages[0].scene.layers.find(item=>item.id===drag.layerId);if(layer){layer.x=drag.original.x+end.x-drag.start.x;layer.y=drag.original.y+end.y-drag.start.y;this.onLayerChange();}this.renderAreas();return;}
     if (drag.tool === 'move' || drag.tool === 'resize') {
       const target = this.draft.pages[0].targets.find((item) => item.id === drag.targetId);
       if (target) {
@@ -103,6 +108,8 @@ export class EditorScene extends Phaser.Scene {
     if (!this.graphics) return;
     const g = this.graphics;
     g.clear();
+    const selectedLayer=this.draft.pages[0].scene.layers.find(layer=>layer.id===this.getSelectedLayerId());
+    if(selectedLayer){const object=this.layerObjects.get(selectedLayer.id);if(object&&selectedLayer.visible!==false){const bounds=object.getBounds();g.lineStyle(3,0x72b7ff,0.95);g.strokeRect(bounds.x,bounds.y,bounds.width,bounds.height);}}
     for (const target of this.draft.pages[0].targets) {
       const selected = target.id === this.getSelectedId();
       g.lineStyle(selected ? 4 : 2, selected ? 0xffb44a : 0x40c8a4, 0.95);

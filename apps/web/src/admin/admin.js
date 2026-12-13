@@ -4,7 +4,7 @@ import { adminRequest } from './admin-api.js';
 import { EditorScene } from './editor-scene.js';
 
 const root = document.querySelector('#app');
-const state = { draft: null, pageIndex: 0, selectedId: null, selectedLayerId: null, tool: 'select', history: [], future: [], game: null, scene: null, dirty: false, assets: [] };
+const state = { draft: null, pageIndex: 0, selectedId: null, selectedLayerId: null, tool: 'select', history: [], future: [], game: null, scene: null, dirty: false, assets: [], assetFolder: 'props' };
 const currentPage = () => state.draft.pages[state.pageIndex];
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -32,6 +32,7 @@ function renderEditor() {
         <aside class="admin-sidebar">
           <p class="admin-kicker">GAME SETTINGS</p><label>Game title<input id="game-title" value="${escapeHtml(state.draft.title)}"></label>
           <div class="admin-divider"></div><p class="admin-kicker">PAGE</p><label>Page title<input id="page-title" value="${escapeHtml(currentPage().title)}"></label>
+          <div class="admin-divider"></div><p class="admin-kicker">ASSET LIBRARY · ${escapeHtml(currentPage().title)}</p><label>Upload destination<select id="asset-folder"><option value="props">Props</option><option value="hidden-objects">Hidden objects</option><option value="animations">Animations / spritesheets</option><option value="shared">Shared across pages</option></select></label><div id="asset-library" class="asset-library"></div>
           <div class="admin-divider"></div><p class="admin-kicker">BACKGROUND IMAGE</p><label class="upload-zone" for="background-file"><span>＋</span><strong>Upload illustration</strong><small>PNG, JPG or WebP · max 6 MB</small></label><input id="background-file" type="file" accept="image/png,image/jpeg,image/webp" hidden><label class="upload-zone" for="layer-file"><span>＋</span><strong>Add transparent layer</strong><small>PNG or WebP · max 12 MB</small></label><input id="layer-file" type="file" accept="image/png,image/webp" hidden><div id="layer-list" class="target-items"></div><label class="upload-zone" for="audio-file"><span>♫</span><strong>Upload sound</strong><small>MP3, OGG or WAV · max 12 MB</small></label><input id="audio-file" type="file" accept="audio/mpeg,audio/ogg,audio/wav" hidden><div id="audio-list" class="target-items"></div><label class="upload-zone" for="font-file"><span>Aa</span><strong>Upload font</strong><small>WOFF2 · max 12 MB</small></label><input id="font-file" type="file" accept="font/woff2,.woff2" hidden><div id="font-list" class="target-items"></div>
           <div class="admin-divider"></div><p class="admin-kicker">HIT AREA TOOLS</p><div class="tool-grid"><button data-tool="select" class="tool active">↖ Select / Move</button><button data-tool="rectangle" class="tool">□ Rectangle</button><button data-tool="ellipse" class="tool">◯ Ellipse</button><button data-tool="polygon" class="tool">◇ Polygon</button></div><button id="finish-polygon" class="admin-quiet full">Finish polygon</button><p class="admin-hint">Drag to draw a shape. Select and drag an existing area to move it. For polygons, tap each corner then finish.</p>
           <div class="admin-divider"></div><div class="section-row"><p class="admin-kicker">HIDDEN OBJECTS</p><button id="add-target" class="add-button">＋ Add</button></div><div id="target-items" class="target-items"></div>
@@ -49,6 +50,8 @@ function renderEditor() {
   root.querySelectorAll('[data-tool]').forEach((button)=>button.addEventListener('click',()=>setTool(button.dataset.tool)));
   root.querySelector('#finish-polygon').addEventListener('click',()=>{if(state.scene?.finishPolygon())refreshTargets();});
   root.querySelector('#add-target').addEventListener('click',()=>{snapshot();const id='target-'+crypto.randomUUID();currentPage().targets.push({id,name:'New object',required:true,hitArea:{type:'rectangle',x:Math.max(0,currentPage().scene.width/2-50),y:Math.max(0,currentPage().scene.height/2-50),width:100,height:100}});selectTarget(id);});
+  root.querySelector('#asset-folder').value=state.assetFolder;
+  root.querySelector('#asset-folder').addEventListener('change',e=>{state.assetFolder=e.target.value;refreshAssetLibrary();});
   root.querySelector('#background-file').addEventListener('change',uploadBackground);
   root.querySelector('#layer-file').addEventListener('change',uploadLayer);
   root.querySelector('#audio-file').addEventListener('change',uploadAudio);
@@ -58,8 +61,49 @@ function renderEditor() {
   root.querySelector('#save').addEventListener('click',saveDraft);
   root.querySelector('#logout').addEventListener('click',async()=>{await adminRequest('/api/admin/logout',{method:'POST'});location.reload();});
   root.querySelector('#preview').addEventListener('click',previewPage);
-  refreshTargets(); refreshLayers(); refreshAudioAssets(); refreshFontAssets(); updateSaveState();
+  refreshTargets(); refreshLayers(); refreshAudioAssets(); refreshFontAssets(); refreshAssetLibrary(); updateSaveState();
 }
+
+function readFileAsBase64(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});}
+function loadImageDimensions(url){return new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve({width:image.naturalWidth,height:image.naturalHeight});image.onerror=reject;image.src=url;});}
+function assetUploadContext(folder,metadata={}){return {gameId:state.draft.id,pageId:folder==='shared'?null:currentPage().id,folder,metadata};}
+async function refreshAssets(){state.assets=(await adminRequest('/api/admin/assets')).assets;refreshAssetLibrary();refreshAudioAssets();refreshFontAssets();}
+function refreshAssetLibrary(){
+  const list=root.querySelector('#asset-library');if(!list)return;
+  const pageId=currentPage().id;
+  const images=state.assets.filter(a=>a.mimeType.startsWith('image/')&&(a.pageId===pageId||a.pageId===null)&&a.gameId===state.draft.id);
+  const folders=['background','props','hidden-objects','animations','shared'];
+  const labels={background:'Backgrounds',props:'Props','hidden-objects':'Hidden objects',animations:'Animations',shared:'Shared'};
+  list.innerHTML=folders.map(folder=>{
+    const items=images.filter(a=>a.folder===folder);
+    if(!items.length)return '';
+    return '<div class="asset-folder"><p>'+labels[folder]+'</p>'+items.map(a=>'<div class="asset-item"><span>'+escapeHtml(a.originalName)+'</span><button data-place-asset="'+escapeHtml(a.id)+'">Place</button></div>').join('')+'</div>';
+  }).join('')||'<p class="admin-hint">No image assets in this page yet. Upload a prop or hidden-object image below.</p>';
+  list.querySelectorAll('[data-place-asset]').forEach(button=>button.addEventListener('click',()=>{const asset=state.assets.find(a=>a.id===button.dataset.placeAsset);if(asset)placeAsset(asset);}));
+}
+async function placeAsset(asset){
+  const dimensions=await loadImageDimensions(asset.url);
+  const animation=asset.metadata?.animation??null;
+  const frameWidth=animation?.frameWidth??dimensions.width, frameHeight=animation?.frameHeight??dimensions.height;
+  const page=currentPage();page.scene.layers??=[];
+  const x=Math.max(0,Math.round((page.scene.width-frameWidth)/2)), y=Math.max(0,Math.round((page.scene.height-frameHeight)/2));
+  snapshot();
+  const layer={id:'layer-'+crypto.randomUUID(),name:asset.originalName.replace(/\\.[^.]+$/,''),asset:asset.url,assetId:asset.id,x,y,width:frameWidth,height:frameHeight,depth:page.scene.layers.length+1,scaleX:1,scaleY:1,rotation:0,visible:true,animation};
+  page.scene.layers.push(layer);state.selectedLayerId=layer.id;startCanvas();refreshLayers();
+  if(asset.folder==='hidden-objects')createTargetFromLayer(layer);
+}
+function createTargetFromLayer(layer){
+  const existing=currentPage().targets.find(t=>t.layerId===layer.id);if(existing){selectTarget(existing.id);return;}
+  snapshot();const id='target-'+crypto.randomUUID();
+  const width=Math.max(12,(layer.width??96)*(layer.scaleX??1)),height=Math.max(12,(layer.height??96)*(layer.scaleY??1));
+  const target={id,name:layer.name,required:true,layerId:layer.id,assetId:layer.assetId??null,hitArea:{type:'rectangle',x:layer.x??0,y:layer.y??0,width,height}};
+  currentPage().targets.push(target);layer.targetId=id;selectTarget(id);
+}
+function syncLinkedTarget(layer){
+  const target=currentPage().targets.find(t=>t.layerId===layer.id);if(!target)return;
+  target.hitArea={type:'rectangle',x:layer.x??0,y:layer.y??0,width:Math.max(12,(layer.width??96)*(layer.scaleX??1)),height:Math.max(12,(layer.height??96)*(layer.scaleY??1))};
+}
+
 function setTool(tool){state.tool=tool;root.querySelectorAll('[data-tool]').forEach((b)=>b.classList.toggle('active',b.dataset.tool===tool));}
 function startCanvas(){
   if(state.game)state.game.destroy(true);
@@ -67,7 +111,7 @@ function startCanvas(){
   if(!page.scene.asset)return;
   root.querySelector('#empty-scene').classList.add('hidden');
   state.game=new Phaser.Game({type:Phaser.AUTO,parent:'editor-canvas',backgroundColor:'#27231f',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH,width:page.scene.width,height:page.scene.height},render:{antialias:true},scene:[]});
-  state.game.scene.add('EditorScene',new EditorScene({draft:state.draft,onSelect:selectTarget,onChange:()=>{snapshot();refreshTargets();},getTool:()=>state.tool,getSelectedId:()=>state.selectedId,getPolygonMode:()=>false}),true);
+  state.game.scene.add('EditorScene',new EditorScene({draft:state.draft,onSelect:selectTarget,onChange:()=>{snapshot();refreshTargets();},onSelectLayer:(id)=>{state.selectedLayerId=id;refreshLayers();},onLayerChange:()=>{snapshot();refreshLayers();refreshTargets();},getTool:()=>state.tool,getSelectedId:()=>state.selectedId,getSelectedLayerId:()=>state.selectedLayerId}),true);
   state.scene=state.game.scene.getScene('EditorScene');
 }
 function refreshTargets(){
@@ -129,19 +173,31 @@ async function uploadBackground(event){
   if(file.size>6*1024*1024){alert('Image must be 6 MB or smaller.');return;}
   const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});
   try{
-    const result=await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type})});
+    const result=await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type,originalName:file.name,...assetUploadContext('background')})});
     const image=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=result.asset;});
-    snapshot();currentPage().scene={mode:'single-image',asset:result.asset,width:image.naturalWidth,height:image.naturalHeight,layers:currentPage().scene.layers??[]};
+    snapshot();currentPage().scene={mode:'single-image',asset:result.asset,backgroundAssetId:result.id,width:image.naturalWidth,height:image.naturalHeight,layers:currentPage().scene.layers??[]};await refreshAssets();
     if(state.game){state.game.destroy(true);state.game=null;}startCanvas();root.querySelector('#empty-scene').classList.add('hidden');
   }catch(error){alert(error.message);}
 }
+
 async function uploadLayer(event){
   const file=event.target.files[0];if(!file)return;
   if(file.size>12*1024*1024){alert('Layer image must be 12 MB or smaller.');return;}
-  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});
-  try{const result=await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type,originalName:file.name})});let animation=null;if(confirm('Is this image a spritesheet animation?')){const frameWidth=Number(prompt('Frame width in pixels','128'));const frameHeight=Number(prompt('Frame height in pixels','128'));const frameRate=Number(prompt('Frames per second','8'));if(frameWidth>0&&frameHeight>0&&frameRate>0)animation={frameWidth,frameHeight,frameRate,repeat:-1};}snapshot();const page=currentPage();page.scene.layers??=[];page.scene.layers.push({id:'layer-'+crypto.randomUUID(),name:file.name.replace(/\.[^.]+$/,''),asset:result.asset,assetId:result.id,x:0,y:0,depth:page.scene.layers.length+1,scaleX:1,scaleY:1,rotation:0,visible:true,animation});refreshLayers();startCanvas();}
-  catch(error){alert(error.message);}
+  const previewUrl=URL.createObjectURL(file);
+  try{
+    const dimensions=await loadImageDimensions(previewUrl);let animation=null;
+    if(state.assetFolder==='animations'||confirm('Is this a spritesheet?')){
+      const frameWidth=Number(prompt('Frame width in pixels',String(dimensions.width))),frameHeight=Number(prompt('Frame height in pixels',String(dimensions.height))),frameRate=Number(prompt('Frames per second','8')),repeat=confirm('Loop continuously?')?-1:0;
+      if(!Number.isInteger(frameWidth)||!Number.isInteger(frameHeight)||frameWidth<1||frameHeight<1||dimensions.width%frameWidth!==0||dimensions.height%frameHeight!==0||!Number.isFinite(frameRate)||frameRate<=0){alert('Invalid spritesheet. Frame dimensions must divide the image dimensions evenly and FPS must be positive.');return;}
+      animation={frameWidth,frameHeight,frameRate,repeat,columns:dimensions.width/frameWidth,rows:dimensions.height/frameHeight,frameCount:(dimensions.width/frameWidth)*(dimensions.height/frameHeight)};
+    }
+    const data=await readFileAsBase64(file),folder=state.assetFolder;
+    const result=await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type,originalName:file.name,...assetUploadContext(folder,{animation})})});
+    const asset={id:result.id,url:result.asset,mimeType:file.type,originalName:file.name,gameId:result.gameId,pageId:result.pageId,folder:result.folder,metadata:result.metadata};
+    state.assets.unshift(asset);await placeAsset(asset);
+  }catch(error){alert(error.message);}finally{URL.revokeObjectURL(previewUrl);event.target.value='';}
 }
+
 function refreshLayers(){
   const list=root.querySelector('#layer-list');if(!list)return;
   const layers=currentPage().scene.layers??[];
@@ -149,17 +205,18 @@ function refreshLayers(){
   list.querySelectorAll('[data-layer]').forEach(b=>b.addEventListener('click',()=>{state.selectedLayerId=layers[Number(b.dataset.layer)].id;refreshLayers();}));
   const selected=layers.find(layer=>layer.id===state.selectedLayerId);
   if(!selected){list.insertAdjacentHTML('beforeend','<p class="admin-hint">Select a layer to edit its position and scale.</p>');return;}
-  list.insertAdjacentHTML('beforeend','<div class="target-properties"><p class="admin-kicker">LAYER TRANSFORM</p><label>X<input id="layer-x" type="number" value="'+selected.x+'"></label><label>Y<input id="layer-y" type="number" value="'+selected.y+'"></label><label>Scale X<input id="layer-sx" type="number" step="0.1" value="'+selected.scaleX+'"></label><label>Scale Y<input id="layer-sy" type="number" step="0.1" value="'+selected.scaleY+'"></label><label>Rotation (degrees)<input id="layer-rotation" type="number" value="'+(selected.rotation*180/Math.PI)+'"></label><label class="check-label"><input id="layer-visible" type="checkbox" '+(selected.visible?'checked':'')+'> Visible</label><div class="section-row"><button id="layer-up" class="admin-quiet">Move forward ↑</button><button id="layer-down" class="admin-quiet">Move backward ↓</button></div></div>');
-  const bind=(id,key,convert=value=>Number(value))=>list.querySelector('#'+id).addEventListener('change',e=>{snapshot();selected[key]=convert(e.target.value);startCanvas();});
+  list.insertAdjacentHTML('beforeend','<div class="target-properties"><p class="admin-kicker">LAYER TRANSFORM</p><button id="make-hidden-object" class="admin-quiet full">＋ Create hidden object from this layer</button><label>X<input id="layer-x" type="number" value="'+selected.x+'"></label><label>Y<input id="layer-y" type="number" value="'+selected.y+'"></label><label>Scale X<input id="layer-sx" type="number" step="0.1" value="'+selected.scaleX+'"></label><label>Scale Y<input id="layer-sy" type="number" step="0.1" value="'+selected.scaleY+'"></label><label>Rotation (degrees)<input id="layer-rotation" type="number" value="'+(selected.rotation*180/Math.PI)+'"></label><label class="check-label"><input id="layer-visible" type="checkbox" '+(selected.visible?'checked':'')+'> Visible</label><div class="section-row"><button id="layer-up" class="admin-quiet">Move forward ↑</button><button id="layer-down" class="admin-quiet">Move backward ↓</button></div></div>');
+  list.querySelector('#make-hidden-object').addEventListener('click',()=>createTargetFromLayer(selected));
+  const bind=(id,key,convert=value=>Number(value))=>list.querySelector('#'+id).addEventListener('change',e=>{snapshot();selected[key]=convert(e.target.value);syncLinkedTarget(selected);startCanvas();refreshTargets();});
   bind('layer-x','x');bind('layer-y','y');bind('layer-sx','scaleX');bind('layer-sy','scaleY');bind('layer-rotation','rotation',value=>Number(value)*Math.PI/180);
   list.querySelector('#layer-visible').addEventListener('change',e=>{snapshot();selected.visible=e.target.checked;startCanvas();});
   list.querySelector('#layer-up').addEventListener('click',()=>moveLayer(layers.indexOf(selected),1));
   list.querySelector('#layer-down').addEventListener('click',()=>moveLayer(layers.indexOf(selected),-1));
 }
 function moveLayer(index,delta){const layers=currentPage().scene.layers??[];const next=index+delta;if(next<0||next>=layers.length)return;snapshot();[layers[index],layers[next]]=[layers[next],layers[index]];layers.forEach((layer,i)=>layer.depth=i+1);refreshLayers();startCanvas();}
-async function uploadAudio(event){const file=event.target.files[0];if(!file)return;if(file.size>12*1024*1024){alert('Audio must be 12 MB or smaller.');return;}const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});try{await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type,originalName:file.name})});state.assets=(await adminRequest('/api/admin/assets')).assets;refreshAudioAssets();}catch(error){alert(error.message);}}
+async function uploadAudio(event){const file=event.target.files[0];if(!file)return;if(file.size>12*1024*1024){alert('Audio must be 12 MB or smaller.');return;}const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});try{await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type,originalName:file.name,...assetUploadContext('audio')})});await refreshAssets();}catch(error){alert(error.message);}}
 function refreshAudioAssets(){const list=root.querySelector('#audio-list');if(!list)return;list.innerHTML=state.assets.filter(a=>a.mimeType.startsWith('audio/')).map(a=>'<div class="target-row"><span>♫</span><span>'+escapeHtml(a.originalName)+'</span><button data-sound="'+escapeHtml(a.id)+'">Use</button></div>').join('')||'<p class="admin-hint">No sound files uploaded yet.</p>';list.querySelectorAll('[data-sound]').forEach(button=>button.addEventListener('click',()=>{const target=currentPage().targets.find(t=>t.id===state.selectedId);if(!target){alert('Select an object first.');return;}snapshot();target.interaction??={id:target.id,kind:'toggle',initialState:'off',states:[{id:'off'},{id:'on'}],action:{type:'toggle_state'}};target.interaction.sound=state.assets.find(a=>a.id===button.dataset.sound)?.url;target.interaction.soundAssetId=button.dataset.sound;alert('Sound assigned to '+target.name+'. Save the draft to keep this change.');}));}
-async function uploadFont(event){const file=event.target.files[0];if(!file)return;if(file.size>12*1024*1024){alert('Font must be 12 MB or smaller.');return;}const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});try{await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:'font/woff2',originalName:file.name})});state.assets=(await adminRequest('/api/admin/assets')).assets;refreshFontAssets();}catch(error){alert(error.message);}}
+async function uploadFont(event){const file=event.target.files[0];if(!file)return;if(file.size>12*1024*1024){alert('Font must be 12 MB or smaller.');return;}const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});try{await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:'font/woff2',originalName:file.name,...assetUploadContext('fonts')})});await refreshAssets();}catch(error){alert(error.message);}}
 function refreshFontAssets(){const list=root.querySelector('#font-list');if(!list)return;list.innerHTML=state.assets.filter(a=>a.mimeType==='font/woff2').map(a=>'<div class="target-row"><span>Aa</span><span>'+escapeHtml(a.originalName)+'</span></div>').join('')||'<p class="admin-hint">No WOFF2 fonts uploaded yet.</p>';}
 async function saveDraft(){
   try{await adminRequest('/api/admin/draft',{method:'PUT',body:JSON.stringify(state.draft)});state.dirty=false;updateSaveState();root.querySelector('#save-state').textContent='Saved just now';}

@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const migrationsDirectory=new URL('../migrations/',import.meta.url);
-const migrations=['001_initial','002_player_progress','003_admin_editor','004_scene_assets'];
+const migrations=['001_initial','002_player_progress','003_admin_editor','004_scene_assets','005_asset_organization'];
 export function openDatabase(databasePath){
  if(databasePath!==':memory:')mkdirSync(dirname(resolve(databasePath)),{recursive:true});
  const db=new Database(databasePath);db.pragma('foreign_keys = ON');db.pragma('journal_mode = WAL');runMigrations(db);return db;
