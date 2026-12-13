@@ -12,7 +12,8 @@ const demoPage = {
       { "id": "layer-apple", "name": "Red apple", "asset": "/assets/target-apple.svg", "x": 0, "y": 0, "depth": 10, "visible": true },
       { "id": "layer-umbrella", "name": "Blue umbrella", "asset": "/assets/target-umbrella.svg", "x": 0, "y": 0, "depth": 11, "visible": true },
       { "id": "layer-cup", "name": "Green cup", "asset": "/assets/target-cup.svg", "x": 0, "y": 0, "depth": 12, "visible": true },
-      { "id": "layer-star", "name": "Tiny star", "asset": "/assets/target-star.svg", "x": 0, "y": 0, "depth": 13, "visible": true }
+      { "id": "layer-star", "name": "Tiny star", "asset": "/assets/target-star.svg", "x": 0, "y": 0, "depth": 13, "visible": true },
+      { "id": "layer-key", "name": "Golden key", "asset": "/assets/target-key.svg", "x": 0, "y": 0, "depth": 14, "visible": true }
     ]
   },
   "targets": [
@@ -34,6 +35,7 @@ const demoPage = {
       "name": "Blue umbrella",
       "required": true,
       "layerId": "layer-umbrella",
+      "layerId": "layer-umbrella",
       "hitArea": {
         "type": "polygon",
         "points": [
@@ -54,6 +56,7 @@ const demoPage = {
       "id": "key",
       "name": "Golden key",
       "required": true,
+      "layerId": "layer-key",
       "hitArea": {
         "type": "rectangle",
         "x": 716,
