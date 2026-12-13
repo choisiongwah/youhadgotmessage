@@ -12,14 +12,14 @@ export class EditorScene extends Phaser.Scene {
   preload() {
     const config=this.draft.pages[0].scene;
     if(config.asset)this.load.image('editor-background',config.asset);
-    (config.layers??[]).forEach((layer,index)=>{if(layer.asset)this.load.image('editor-layer-'+index,layer.asset);});
+    (config.layers??[]).forEach((layer,index)=>{if(layer.asset){if(layer.animation)this.load.spritesheet('editor-layer-'+index,layer.asset,{frameWidth:layer.animation.frameWidth,frameHeight:layer.animation.frameHeight});else this.load.image('editor-layer-'+index,layer.asset);}});
   }
 
   create() {
     this.graphics = this.add.graphics();
     const config=this.draft.pages[0].scene;
     if(this.textures.exists('editor-background'))this.add.image(0,0,'editor-background').setOrigin(0).setDisplaySize(config.width,config.height).setDepth(0);
-    (config.layers??[]).forEach((layer,index)=>{if(!this.textures.exists('editor-layer-'+index))return;const image=this.add.image(layer.x??0,layer.y??0,'editor-layer-'+index).setOrigin(0).setDepth(layer.depth??index+1);image.setScale(layer.scaleX??1,layer.scaleY??1).setRotation(layer.rotation??0).setVisible(layer.visible!==false);});
+    (config.layers??[]).forEach((layer,index)=>{if(!this.textures.exists('editor-layer-'+index))return;const image=layer.animation?this.add.sprite(layer.x??0,layer.y??0,'editor-layer-'+index,0).setOrigin(0).setDepth(layer.depth??index+1):this.add.image(layer.x??0,layer.y??0,'editor-layer-'+index).setOrigin(0).setDepth(layer.depth??index+1);image.setScale(layer.scaleX??1,layer.scaleY??1).setRotation(layer.rotation??0).setVisible(layer.visible!==false);if(layer.animation){const key='editor-layer-animation-'+index;if(!this.anims.exists(key))this.anims.create({key,frames:this.anims.generateFrameNumbers('editor-layer-'+index),frameRate:layer.animation.frameRate??8,repeat:layer.animation.repeat??-1});image.play(key);}});
     this.input.on('pointerdown', (pointer) => this.pointerDown(pointer));
     this.input.on('pointermove', (pointer) => this.pointerMove(pointer));
     this.input.on('pointerup', (pointer) => this.pointerUp(pointer));
