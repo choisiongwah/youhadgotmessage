@@ -54,7 +54,7 @@ export class PlayerScene extends Phaser.Scene {
     const target=[...this.page.targets].reverse().find(t=>pointInHitArea({x,y},t.hitArea)&&isObjectVisible(t,context));
     if(!target){this.onMiss?.();return false;}
     if(target.interaction){this.runInteraction(target);return true;}
-    if(target.required!==false&&!this.foundIds.has(target.id)){this.foundIds.add(target.id);this.drawFoundMarkers();this.onFound?.(target,this.foundIds.size);return true;}
+    if(target.required!==false&&!this.foundIds.has(target.id)){this.foundIds.add(target.id);this.drawFoundMarkers();this.refreshVisibility();this.onFound?.(target,this.foundIds.size);return true;}
     this.onMiss?.();return false;
   }
   runInteraction(target){
@@ -81,7 +81,16 @@ export class PlayerScene extends Phaser.Scene {
   interactionLabel(target){const def=target.interaction;const state=this.interactionStates[def.id]??def.initialState??'';return target.name+' · '+String(state).toUpperCase();}
   refreshVisibility(){
     const context={states:this.interactionStates,foundObjectIds:[...this.foundIds]};
-    for(const target of this.page.targets){const image=this.objects.get(target.id);if(image)image.setVisible(isObjectVisible(target,context));}
+    for(const target of this.page.targets){
+      const visible=isObjectVisible(target,context);
+      const interactionVisual=this.objects.get(target.id);
+      if(interactionVisual)interactionVisual.setVisible(visible);
+      if(target.layerId){
+        const layer=this.page.scene.layers?.find(item=>item.id===target.layerId);
+        const layerVisual=this.objects.get(target.layerId);
+        if(layerVisual)layerVisual.setVisible(visible&&layer?.visible!==false&&!this.foundIds.has(target.id));
+      }
+    }
   }
   drawFoundMarkers(){if(!this.foundGraphics)return;this.foundGraphics.clear();for(const target of this.page.targets){if(!this.foundIds.has(target.id))continue;const a=target.hitArea,x=a.type==='polygon'?a.points.reduce((s,p)=>s+p.x,0)/a.points.length:a.x,y=a.type==='polygon'?a.points.reduce((s,p)=>s+p.y,0)/a.points.length:a.y;this.foundGraphics.lineStyle(5,0x2f8064,.9).strokeCircle(x,y,36);}}
   zoomBy(f){this.cameras.main.setZoom(Phaser.Math.Clamp(this.cameras.main.zoom*f,.55,2.4));}

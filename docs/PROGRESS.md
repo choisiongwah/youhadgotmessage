@@ -2,7 +2,7 @@
 
 **Project:** You Had Got Message  
 **Baseline:** 2026-12-13  
-**Current overall status:** M1–M4 merged to main. M5 interactive scene authoring and player runtime are implemented on the feature branch; final CI verification and merge are pending. Manual Android/player validation remains a follow-up.
+**Current overall status:** M1–M5 merged to main. M5.1 visual asset and object authoring is in progress on `feature/m5-1-visual-asset-authoring`. Manual Android/player validation remains a follow-up.
 
 ## Phase summary
 | Phase | Scope | Status | Exit evidence |
@@ -13,6 +13,7 @@
 | M3 | Page flow, progress persistence and resume API | MERGED; multi-page authoring remains | [PR #3](https://github.com/choisiongwah/youhadgotmessage/pull/3) |
 | M4 | Single-image visual editor | DONE | [PR #4](https://github.com/choisiongwah/youhadgotmessage/pull/4) |
 | M5 | Interactive layered scene editor | DONE | [PR #5](https://github.com/choisiongwah/youhadgotmessage/pull/5), [CI run](https://github.com/choisiongwah/youhadgotmessage/actions/runs/49069077092) |
+| M5.1 | Visual asset & object authoring | PR OPEN; CI PASS | [PR #6](https://github.com/choisiongwah/youhadgotmessage/pull/6), [CI run](https://github.com/choisiongwah/youhadgotmessage/actions/runs/49070562527) |
 | M6 | Publishing | NOT STARTED | Draft/published lifecycle and immutable snapshots |
 | M7 | Hardening | NOT STARTED | Asset validation, backups, mobile hardening and deployment |
 
@@ -51,7 +52,18 @@
 - [ ] Accessibility and keyboard refinements.
 
 ## M5 — Layered editor
-- [ ] Layer transforms, ordering, visibility and layer-local hit areas.
+- [x] Layer transforms, ordering, visibility and scene interaction runtime.
+
+## M5.1 — Visual asset and object authoring
+- [x] Logical asset folders by game/page and category, with shared assets.
+- [x] Asset library reuses existing uploads by stable asset ID.
+- [x] Place assets on the canvas and drag selected layers to position them.
+- [x] Create linked hidden-object targets and hit areas from placed layers.
+- [x] Keep linked hit areas aligned when layer position/scale changes.
+- [x] Hide linked collectible layers after discovery and restore that state on resume.
+- [x] Spritesheet metadata validation and reusable frame/FPS/loop settings.
+- [x] CI unit tests, API/admin smoke test and production workspace build.
+- [ ] Manual desktop/Android validation.
 
 ## M6 — Publishing
 - [ ] Draft/published lifecycle, validation and immutable snapshots.

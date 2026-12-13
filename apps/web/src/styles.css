@@ -62,3 +62,9 @@ button { font: inherit; }
 @media(max-width:800px){.admin-app{margin:-16px}.admin-top{flex-wrap:wrap;padding:10px 12px}.admin-top-actions{width:100%;margin:0;overflow-x:auto}.admin-workspace{grid-template-columns:1fr}.admin-sidebar{max-height:none;border-right:0;border-bottom:1px solid #403a33}.admin-canvas-area{min-height:70vh;padding:12px}.editor-stage{min-height:55vh}.canvas-foot span:last-child{display:none}}
 
 .interaction-dialog{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:22px;background:#17130f99}.interaction-dialog.hidden{display:none}.interaction-card{position:relative;width:min(100%,420px);padding:30px;border-radius:18px;background:#fffaf2;color:#352c22;box-shadow:0 20px 70px #0005}.interaction-card h2{font:600 1.6rem Georgia,serif}.interaction-card p{line-height:1.6}.interaction-card input{width:100%;min-height:44px;padding:8px 12px;border:1px solid #d8c9b4;border-radius:8px;margin:8px 0}.interaction-close{position:absolute;right:12px;top:8px;border:0;background:none;font-size:1.6rem;cursor:pointer}
+
+.asset-library{display:grid;gap:8px;max-height:260px;overflow:auto;margin:8px 0 12px;padding:8px;border:1px solid #494137;border-radius:8px;background:#211e1b}
+.asset-folder>p{margin:3px 0 5px;color:#bd9970;font-size:.62rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.asset-item{display:flex;align-items:center;gap:6px;min-width:0;padding:5px 2px;border-top:1px solid #38322c}
+.asset-item span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ddd3c5;font-size:.68rem}
+.asset-item button{padding:4px 7px;border:1px solid #796046;border-radius:6px;color:#f0d3b2;background:#403329;font-size:.63rem;cursor:pointer}

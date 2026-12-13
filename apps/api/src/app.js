@@ -52,11 +52,23 @@ export function createApp({ config, db }) {
     response.json(editor.saveDraft(request.body));
   });
   app.get('/api/admin/assets', adminAuth.requireAdmin, (_request, response) => {
-    const assets = db.prepare("SELECT id, original_name AS originalName, mime_type AS mimeType, byte_size AS size, sha256, '/uploads/' || storage_name AS url, created_at AS createdAt FROM assets ORDER BY created_at DESC").all();
+    const rows = db.prepare("SELECT id, original_name AS originalName, mime_type AS mimeType, byte_size AS size, sha256, '/uploads/' || storage_name AS url, created_at AS createdAt, game_id AS gameId, page_id AS pageId, folder, asset_kind AS assetKind, metadata_json AS metadataJson FROM assets ORDER BY created_at DESC").all();
+    const assets = rows.map(({ metadataJson, ...asset }) => ({ ...asset, metadata: JSON.parse(metadataJson || '{}') }));
     response.json({ assets });
   });
   app.post('/api/admin/assets', requireSameOrigin, adminAuth.requireAdmin, (request, response) => {
-    const { data, mimeType, originalName = 'uploaded-asset' } = request.body ?? {};
+    const { data, mimeType, originalName = 'uploaded-asset', gameId = 'starter-game', pageId = null, folder = 'shared', metadata = {} } = request.body ?? {};
+    const folders = new Set(['background', 'props', 'hidden-objects', 'animations', 'audio', 'fonts', 'shared']);
+    if (typeof gameId !== 'string' || !/^[a-z0-9][a-z0-9-]{1,62}$/.test(gameId) ||
+        (folder !== 'shared' && (typeof pageId !== 'string' || !/^[a-z0-9][a-z0-9-]{1,62}$/.test(pageId))) ||
+        !folders.has(folder) || !metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+      return response.status(400).json({ error: 'Invalid asset organization metadata.' });
+    }
+    if (metadata.animation && (!(metadata.animation.frameWidth > 0) || !(metadata.animation.frameHeight > 0) ||
+        !(metadata.animation.frameRate > 0) || !Number.isInteger(metadata.animation.frameCount) || metadata.animation.frameCount < 1)) {
+      return response.status(400).json({ error: 'Spritesheet metadata needs positive frame dimensions, frame rate and frame count.' });
+    }
+    const assetKind = mimeType?.startsWith('audio/') ? 'audio' : mimeType === 'font/woff2' ? 'font' : metadata.animation ? 'spritesheet' : 'image';
     const allowed = {
       'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp',
       'audio/mpeg': 'mp3', 'audio/ogg': 'ogg', 'audio/wav': 'wav',
@@ -80,9 +92,9 @@ export function createApp({ config, db }) {
     const assetId = randomUUID();
     const checksum = createHash('sha256').update(buffer).digest('hex');
     writeFileSync(join(assetDirectory, storageName), buffer, { flag: 'wx' });
-    db.prepare('INSERT INTO assets (id, original_name, storage_name, mime_type, byte_size, sha256) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(assetId, String(originalName).slice(0, 180), storageName, mimeType, buffer.length, checksum);
-    response.status(201).json({ id: assetId, asset: '/uploads/' + storageName, mimeType, size: buffer.length, sha256: checksum });
+    db.prepare('INSERT INTO assets (id, original_name, storage_name, mime_type, byte_size, sha256, game_id, page_id, folder, asset_kind, metadata_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(assetId, String(originalName).slice(0, 180), storageName, mimeType, buffer.length, checksum, gameId, folder === 'shared' ? null : pageId, folder, assetKind, JSON.stringify(metadata));
+    response.status(201).json({ id: assetId, asset: '/uploads/' + storageName, mimeType, size: buffer.length, sha256: checksum, gameId, pageId: folder === 'shared' ? null : pageId, folder, assetKind, metadata });
 
   });
 
