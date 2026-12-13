@@ -126,7 +126,7 @@ const demoPage = {
       "id": "cupboard",
       "name": "Wooden cupboard",
       "required": false,
-      "hitArea": { "type": "rectangle", "x": 600, "y": 170, "width": 250, "height": 480
+      "hitArea": { "type": "rectangle", "x": 600, "y": 475, "width": 250, "height": 175
       },
       "interaction": {
         "id": "cupboard",
