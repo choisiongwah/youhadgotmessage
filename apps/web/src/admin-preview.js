@@ -11,5 +11,5 @@ else{
  const ui=renderPlayerShell(root,game,{initialFoundIds:[],onProgress:()=>{},onNext:()=>({completed:true})});
  const debugBar=document.createElement('div');debugBar.className='preview-debug-bar';debugBar.innerHTML='<label><input id="debug-hit-areas" type="checkbox"> Show hit areas</label>';
  root.querySelector('.player').insertBefore(debugBar,root.querySelector('.scene-section'));
- createPlayerGame({parent:'game-canvas',page,onFound:target=>ui.onFound(target),onMiss:()=>ui.onMiss(),onReady:scene=>{ui.setScene(scene);debugBar.querySelector('#debug-hit-areas').addEventListener('change',event=>scene.setDebugHitAreas(event.target.checked));}});
+ createPlayerGame({parent:'game-canvas',page,onFound:target=>ui.onFound(target),onMiss:()=>ui.onMiss(),onReady:scene=>{ui.setScene(scene);debugBar.querySelector('#debug-hit-areas').addEventListener('change',event=>scene.setDebugHitAreas(event.target.checked));},onInteraction:event=>ui.onInteraction(event)});
 }
