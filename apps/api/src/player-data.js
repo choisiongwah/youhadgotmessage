@@ -30,20 +30,20 @@ const demoPage = {
         "type": "polygon",
         "points": [
           {
-            "x": 706,
-            "y": 365
+            "x": 700,
+            "y": 300
           },
           {
-            "x": 780,
-            "y": 365
+            "x": 790,
+            "y": 300
           },
           {
-            "x": 808,
-            "y": 500
+            "x": 798,
+            "y": 338
           },
           {
-            "x": 681,
-            "y": 500
+            "x": 708,
+            "y": 338
           }
         ]
       }
@@ -301,7 +301,7 @@ const demoPage = {
       "name": "Brass key",
       "required": true,
       "visibleWhen": { "type": "state_is", "objectId": "cupboard", "value": "open" },
-      "hitArea": { "type": "rectangle", "x": 695, "y": 525, "width": 105, "height": 60
+      "hitArea": { "type": "rectangle", "x": 680, "y": 515, "width": 140, "height": 105
       }
     },
     {
