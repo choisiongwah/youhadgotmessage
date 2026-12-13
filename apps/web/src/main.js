@@ -68,6 +68,7 @@ async function bootstrap() {
     onFound: (target) => ui.onFound(target),
     onMiss: () => ui.onMiss(),
     onReady: (instance) => { scene = instance; ui.setScene(instance); },
+    onInteraction: (event, instance) => ui.onInteraction(event, instance),
   });
 
   const deviceInput = createDeviceInputManager({
