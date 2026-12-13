@@ -13,7 +13,7 @@
 | M3 | Page flow, progress persistence and resume API | MERGED; multi-page authoring remains | [PR #3](https://github.com/choisiongwah/youhadgotmessage/pull/3) |
 | M4 | Single-image visual editor | DONE | [PR #4](https://github.com/choisiongwah/youhadgotmessage/pull/4) |
 | M5 | Interactive layered scene editor | DONE | [PR #5](https://github.com/choisiongwah/youhadgotmessage/pull/5), [CI run](https://github.com/choisiongwah/youhadgotmessage/actions/runs/49069077092) |
-| M5.1 | Visual asset & object authoring | IN PROGRESS | Page-aware asset library, place-on-canvas, linked hidden-object targets, spritesheet metadata |\n| M6 | Publishing | NOT STARTED | Draft/published lifecycle and immutable snapshots |
+| M5.1 | Visual asset & object authoring | PR OPEN; CI PASS | [PR #6](https://github.com/choisiongwah/youhadgotmessage/pull/6), [CI run](https://github.com/choisiongwah/youhadgotmessage/actions/runs/49070432799) |\n| M6 | Publishing | NOT STARTED | Draft/published lifecycle and immutable snapshots |
 | M7 | Hardening | NOT STARTED | Asset validation, backups, mobile hardening and deployment |
 
 ## Testing policy
@@ -60,7 +60,7 @@
 - [x] Create linked hidden-object targets and hit areas from placed layers.
 - [x] Keep linked hit areas aligned when layer position/scale changes.
 - [x] Spritesheet metadata validation and reusable frame/FPS/loop settings.
-- [ ] CI and manual desktop/Android validation.
+- [x] CI unit tests, API/admin smoke test and production workspace build.\n- [ ] Manual desktop/Android validation.
 
 ## M6 — Publishing
 - [ ] Draft/published lifecycle, validation and immutable snapshots.
