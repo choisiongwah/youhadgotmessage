@@ -5,9 +5,11 @@ on:
     branches:
       - main
       - feature/m1-foundation
+      - feature/m2-player-slice
   pull_request:
     branches:
       - main
+      - feature/m1-foundation
 
 permissions:
   contents: read
