@@ -27,6 +27,7 @@ export class PlayerScene extends Phaser.Scene {
       this.objects.set(layer.id, image);
     });
     
+    this.createInteractiveArtwork();
     this.interactionOverlay=this.add.rectangle(width/2,height/2,width,height,0x101827,this.interactionStates['day-night']==='night'?0.34:0).setOrigin(0.5).setDepth(90);
     this.page.targets.filter(t=>t.interaction).forEach(target=>{
       const a=target.hitArea;
@@ -65,6 +66,7 @@ export class PlayerScene extends Phaser.Scene {
     if(result.state!==undefined)this.interactionStates[def.id]=result.state;
     const visual=this.objects.get(target.id);if(visual?.setText)visual.setText(this.interactionLabel(target));
     if(target.id==='day-night')this.interactionOverlay.setFillStyle(0x101827,result.state === 'night' ? 0.34 : 0);
+    this.updateInteractiveArtwork(true);
     if(result.modal){this.onInteraction?.({type:'inspect',target,modal:result.modal},this);}
     else if(result.password){this.onInteraction?.({type:'password',target,password:result.password},this);}
     else this.onInteraction?.({type:'changed',target,state:result.state},this);
@@ -76,9 +78,73 @@ export class PlayerScene extends Phaser.Scene {
     if(String(value)!==String(config.expected)){this.onInteraction?.({type:'password-error',target,message:config.failureMessage??'Incorrect code.'},this);return false;}
     this.interactionStates[target.interaction.id]=config.successState??'unlocked';
     const visual=this.objects.get(target.id);if(visual?.setText)visual.setText(this.interactionLabel(target));
-    this.refreshVisibility();this.onInteraction?.({type:'password-success',target},this);return true;
+    this.refreshVisibility();this.updateInteractiveArtwork(true);this.onInteraction?.({type:'password-success',target},this);return true;
   }
   interactionLabel(target){const def=target.interaction;const state=this.interactionStates[def.id]??def.initialState??'';return target.name+' · '+String(state).toUpperCase();}
+  createInteractiveArtwork(){
+    // Two hinged cupboard doors cover the cabinet in the background.
+    this.cupboardLeft=this.add.container(600,170).setDepth(42);
+    const left=this.add.graphics();
+    left.fillStyle(0x986b4d,1);left.fillRoundedRect(0,0,125,480,12);
+    left.lineStyle(9,0x704b36,1);left.strokeRoundedRect(0,0,125,480,12);
+    left.lineStyle(5,0xd0aa79,0.8);left.strokeRect(13,14,99,450);
+    left.fillStyle(0xe2c18a,1);left.fillCircle(104,240,7);
+    this.cupboardLeft.add(left);
+    this.cupboardRight=this.add.container(850,170).setDepth(42);
+    const right=this.add.graphics();
+    right.fillStyle(0x986b4d,1);right.fillRoundedRect(-125,0,125,480,12);
+    right.lineStyle(9,0x704b36,1);right.strokeRoundedRect(-125,0,125,480,12);
+    right.lineStyle(5,0xd0aa79,0.8);right.strokeRect(-112,14,99,450);
+    right.fillStyle(0xe2c18a,1);right.fillCircle(-104,240,7);
+    this.cupboardRight.add(right);
+
+    // Brass key is a real scene object, revealed only when the cupboard opens.
+    this.brassKey=this.add.container(725,555).setDepth(44);
+    const key=this.add.graphics();
+    key.lineStyle(12,0xe5bd58,1);key.strokeCircle(0,0,19);
+    key.lineBetween(18,0,72,0);key.lineBetween(54,0,54,17);key.lineBetween(68,0,68,13);
+    this.brassKey.add(key);this.brassKey.setVisible(false);
+
+    // Drawer front slides outward and reveals the note.
+    this.drawerVisual=this.add.container(405,780).setDepth(46);
+    const drawer=this.add.graphics();
+    drawer.fillStyle(0xa97856,1);drawer.fillRect(0,0,150,48);
+    drawer.lineStyle(7,0x765139,1);drawer.strokeRect(0,0,150,48);
+    drawer.fillStyle(0xe0c28b,1);drawer.fillRoundedRect(65,17,20,9,4);
+    this.drawerVisual.add(drawer);
+    this.letterVisual=this.add.container(470,835).setDepth(45);
+    const note=this.add.graphics();
+    note.fillStyle(0xf4e5c6,1);note.fillRect(0,0,105,75);
+    note.lineStyle(4,0xb79b70,1);note.strokeRect(0,0,105,75);
+    note.lineStyle(3,0x8c7659,1);note.lineBetween(14,20,90,20);note.lineBetween(14,34,85,34);note.lineBetween(14,48,70,48);
+    this.letterVisual.add(note);this.letterVisual.setVisible(false);
+
+    this.finalTokenVisual=this.add.container(750,1080).setDepth(48);
+    const token=this.add.graphics();
+    token.fillStyle(0xf0ca69,1);token.fillPoints([{x:0,y:-28},{x:9,y:-9},{x:29,y:0},{x:9,y:9},{x:0,y:29},{x:-9,y:9},{x:-29,y:0},{x:-9,y:-9}],true);
+    token.lineStyle(5,0x9e773a,1);token.strokeCircle(0,0,23);
+    this.finalTokenVisual.add(token);this.finalTokenVisual.setVisible(false);
+    this.updateInteractiveArtwork(false);
+  }
+  updateInteractiveArtwork(animate=false){
+    const cupboardOpen=this.interactionStates.cupboard==='open';
+    const drawerOpen=this.interactionStates.drawer==='open';
+    const safeOpen=this.interactionStates.safe==='unlocked';
+    const applyAngle=(object,angle)=>{
+      if(!object)return;
+      if(animate)this.tweens.add({targets:object,angle,duration:420,ease:'Cubic.easeInOut'});
+      else object.setAngle(angle);
+    };
+    applyAngle(this.cupboardLeft,cupboardOpen?-72:0);
+    applyAngle(this.cupboardRight,cupboardOpen?72:0);
+    this.brassKey?.setVisible(cupboardOpen);
+    if(this.drawerVisual){
+      if(animate)this.tweens.add({targets:this.drawerVisual,y:drawerOpen?835:780,duration:300,ease:'Cubic.easeOut'});
+      else this.drawerVisual.setY(drawerOpen?835:780);
+    }
+    this.letterVisual?.setVisible(drawerOpen);
+    this.finalTokenVisual?.setVisible(safeOpen);
+  }
   refreshVisibility(){
     const context={states:this.interactionStates,foundObjectIds:[...this.foundIds]};
     for(const target of this.page.targets){
@@ -98,3 +164,14 @@ export class PlayerScene extends Phaser.Scene {
   highlightTarget(id){const target=this.page.targets.find(t=>t.id===id);if(!target)return;const a=target.hitArea,x=a.type==='polygon'?a.points.reduce((s,p)=>s+p.x,0)/a.points.length:a.x,y=a.type==='polygon'?a.points.reduce((s,p)=>s+p.y,0)/a.points.length:a.y;const ring=this.add.circle(x,y,56,0xf0c66e,.22).setDepth(110);this.tweens.add({targets:ring,alpha:0,scale:1.6,duration:900,onComplete:()=>ring.destroy()});}
 }
 function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+
+function hitAreaSize(area){
+  if(area.type==='rectangle')return area.width*area.height;
+  if(area.type==='ellipse')return Math.PI*area.radiusX*area.radiusY;
+  if(area.type==='polygon'){
+    const points=area.points??[];let sum=0;
+    for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];sum+=a.x*b.y-b.x*a.y;}
+    return Math.abs(sum/2);
+  }
+  return Number.POSITIVE_INFINITY;
+}
