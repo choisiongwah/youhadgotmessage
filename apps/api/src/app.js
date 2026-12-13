@@ -1,9 +1,12 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import { createSystemRepository } from './repositories/system-repository.js';
+import { createHealthService } from './services/health-service.js';
 
 export function createApp({ config, db }) {
   const app = express();
+  const healthService = createHealthService({ systemRepository: createSystemRepository(db) });
 
   app.disable('x-powered-by');
   app.use(helmet());
@@ -11,11 +14,7 @@ export function createApp({ config, db }) {
   app.use(express.json({ limit: '2mb' }));
 
   app.get('/api/health', (_request, response) => {
-    const database = db.prepare('SELECT 1 AS ok').get();
-    response.status(200).json({
-      status: 'ok',
-      database: database?.ok === 1 ? 'ok' : 'error',
-    });
+    response.status(200).json(healthService.getHealth());
   });
 
   app.use((error, _request, response, _next) => {
