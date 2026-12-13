@@ -9,6 +9,15 @@ const target = (id) => page.targets.find((item) => item.id === id);
 function contains(area, point) {
   if (area.type === 'rectangle') return point.x >= area.x && point.x <= area.x + area.width && point.y >= area.y && point.y <= area.y + area.height;
   if (area.type === 'ellipse') return ((point.x - area.x) ** 2 / area.radiusX ** 2) + ((point.y - area.y) ** 2 / area.radiusY ** 2) <= 1;
+  if (area.type === 'polygon') {
+    let inside = false;
+    const points = area.points;
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+      const a = points[i], b = points[j];
+      if ((a.y > point.y) !== (b.y > point.y) && point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
+  }
   return false;
 }
 
