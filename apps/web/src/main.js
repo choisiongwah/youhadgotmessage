@@ -1,7 +1,6 @@
 import './styles.css';
 import { demoGame } from './player/demo-game.js';
 import { createPlayerGame } from './player/create-game.js';
-import { createDeviceInputManager } from './player/device-input-manager.js';
 import { renderPlayerShell } from './player/player-ui.js';
 
 const root = document.querySelector('#app');
@@ -62,6 +61,17 @@ async function bootstrap() {
       if (!session) return { completed: true };
       return requestJson('/api/player/sessions/' + encodeURIComponent(session.id) + '/advance', { method: 'POST' });
     },
+    onReplay: async () => {
+      localStorage.removeItem(interactionKey(page.id));
+      if (session) {
+        const fresh = await requestJson('/api/player/sessions', {
+          method: 'POST', body: JSON.stringify({ gameId: game.id }),
+        });
+        localStorage.setItem(SESSION_KEY, fresh.id);
+      } else {
+        localStorage.removeItem(SESSION_KEY);
+      }
+    },
   });
 
   let scene = null;
@@ -76,24 +86,7 @@ async function bootstrap() {
     onInteraction: (event, instance) => ui.onInteraction(event, instance),
   });
 
-  const deviceInput = createDeviceInputManager({
-    pageConfig: page,
-    onGesture: (_gesture, action) => {
-      if (action?.type === 'hint' && action.targetId) scene?.highlightTarget(action.targetId);
-    },
-    onStatus: (message) => ui.setStatus(message),
-  });
-
-  if (deviceInput.enabled) {
-    const button = document.createElement('button');
-    button.className = 'motion-button';
-    button.textContent = 'Enable motion controls';
-    button.addEventListener('click', () => deviceInput.requestAndStart());
-    root.querySelector('.scene-tools').append(button);
-  }
-
   window.addEventListener('pagehide', () => {
-    deviceInput.stop();
     gameInstance.destroy(true);
   }, { once: true });
 }
