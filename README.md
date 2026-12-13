@@ -3,49 +3,41 @@
 A mobile-first, classic hidden-object web game platform with an admin-only visual editor.
 
 ## Project direction
-
 - Vanilla JavaScript (ES modules), HTML and CSS. No React and no TypeScript.
-- Phaser 3 powers both the player scene and the editor canvas.
-- Node.js + Express backend.
-- SQLite for the initial database, accessed through a repository/service layer so PostgreSQL can be introduced later.
+- Phaser 3 powers both the player scene and editor canvas.
+- Node.js + Express backend; SQLite initially behind a repository/service layer.
 - Single-image and layered illustration scenes.
-- Admin-authored pages with an explicit starting page and configurable page navigation.
+- Admin-authored pages with explicit start page and configured page navigation.
 - No stars, points, score, timer scoring or leaderboard.
-- After finding all required objects, show a completion message and a **Next** button (per the agreed initial UX). Final pages show a designed completion screen.
-- Player progress is saved and can resume from the last incomplete page.
+- Players find all required objects, then explicitly press Next.
+- Anonymous player progress can resume.
 
 ## Project documentation
-
-- [Project design brief (HTML)](docs/PROJECT-BRIEF.html) — visual architecture, detailed design decisions, file structure and workflows.
-- [Product requirements (PRD)](docs/PRD.md) — scope, user stories, requirements and acceptance criteria.
-- [Phase progress tracker](docs/PROGRESS.md) — milestones, status and validation checklist.
-- [Architecture decisions](docs/ARCHITECTURE-DECISIONS.md) — key technical decisions and rationale.
-
-The HTML brief is intended to be opened directly from GitHub for convenient review.
-
-## Current status
-
-M1 foundation is being assembled on `feature/m1-foundation`. This branch currently contains the workspace skeleton, Vite web shell, Express API, SQLite migration bootstrap, shared configuration validation and unit tests. Gameplay and the admin editor have not started.
+- [Project design brief](docs/PROJECT-BRIEF.html)
+- [Product requirements](docs/PRD.md)
+- [Phase progress tracker](docs/PROGRESS.md)
+- [Architecture decisions](docs/ARCHITECTURE-DECISIONS.md)
 
 ## Local development
-
 Requirements: Node.js 18.16.1 or newer and pnpm 9.15.4.
 
 ```bash
 corepack enable
 pnpm install
 cp .env.example .env
+# Change ADMIN_PASSWORD and ADMIN_SESSION_SECRET in .env.
 pnpm dev
 ```
 
-The web shell is served at `http://localhost:5173`; the API health endpoint is `http://localhost:3000/api/health`.
+- Player: http://localhost:5173/
+- Admin studio: http://localhost:5173/admin.html
+- API health: http://localhost:3000/api/health
+
+The development-only default admin password is `local-development-only-change-me`. Change it in `.env`. Production startup requires an `ADMIN_PASSWORD` of at least 12 characters. Use a separate random `ADMIN_SESSION_SECRET` in production. Admin sessions are signed, HttpOnly and SameSite=Strict; uploaded images are stored under `ASSET_DIRECTORY` (default `./data/uploads`).
 
 ## Tests
-
-Run automated unit tests only:
-
 ```bash
 pnpm test:unit
+pnpm build
 ```
-
-Browser automation, Playwright and browser-based end-to-end tests are intentionally deferred. No browser test suite is included in this milestone.
+Browser automation and Playwright remain deferred. M4 does not include publishing or layered-scene editing; those are M5–M6.

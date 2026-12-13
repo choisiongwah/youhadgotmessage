@@ -1,0 +1,104 @@
+import '../styles.css';
+import Phaser from 'phaser';
+import { adminRequest } from './admin-api.js';
+import { EditorScene } from './editor-scene.js';
+
+const root = document.querySelector('#app');
+const state = { draft: null, pageIndex: 0, selectedId: null, tool: 'select', history: [], future: [], game: null, scene: null, dirty: false };
+const currentPage = () => state.draft.pages[state.pageIndex];
+const clone = (value) => JSON.parse(JSON.stringify(value));
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function snapshot() { state.history.push(clone(state.draft)); if (state.history.length > 60) state.history.shift(); state.future = []; state.dirty = true; updateSaveState(); }
+function updateSaveState() { const el=root.querySelector('#save-state'); if(el) el.textContent=state.dirty?'Unsaved changes':'All changes saved'; }
+function renderLogin(message='') {
+  root.innerHTML = `<section class="admin-login"><div class="admin-brand">YHM <span>STUDIO</span></div><h1>Welcome back</h1><p>Sign in to edit your hidden-object game.</p><form id="login-form"><label>Admin password<input name="password" type="password" autocomplete="current-password" required minlength="12"></label><button class="admin-primary">Sign in</button><p class="admin-error" role="alert">${escapeHtml(message)}</p></form></section>`;
+  root.querySelector('form').addEventListener('submit', async (event) => {
+    event.preventDefault(); const button=root.querySelector('button'); button.disabled=true;
+    try { await adminRequest('/api/admin/login',{method:'POST',body:JSON.stringify({password:new FormData(event.currentTarget).get('password')})}); await bootEditor(); }
+    catch(error) { renderLogin(error.message); }
+  });
+}
+async function bootEditor() {
+  state.draft=await adminRequest('/api/admin/draft');
+  renderEditor();
+  startCanvas();
+}
+function renderEditor() {
+  root.innerHTML = `
+    <div class="admin-app">
+      <header class="admin-top"><a class="admin-logo" href="/">YHM <span>STUDIO</span></a><div class="admin-top-actions"><span id="save-state">All changes saved</span><button id="undo" class="admin-quiet">↶ Undo</button><button id="redo" class="admin-quiet">↷ Redo</button><button id="save" class="admin-primary small">Save draft</button><button id="logout" class="admin-quiet">Sign out</button></div></header>
+      <div class="admin-workspace">
+        <aside class="admin-sidebar">
+          <p class="admin-kicker">GAME SETTINGS</p><label>Game title<input id="game-title" value="${escapeHtml(state.draft.title)}"></label>
+          <div class="admin-divider"></div><p class="admin-kicker">PAGE</p><label>Page title<input id="page-title" value="${escapeHtml(currentPage().title)}"></label>
+          <div class="admin-divider"></div><p class="admin-kicker">BACKGROUND IMAGE</p><label class="upload-zone" for="background-file"><span>＋</span><strong>Upload illustration</strong><small>PNG, JPG or WebP · max 6 MB</small></label><input id="background-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <div class="admin-divider"></div><p class="admin-kicker">HIT AREA TOOLS</p><div class="tool-grid"><button data-tool="select" class="tool active">↖ Select / Move</button><button data-tool="rectangle" class="tool">□ Rectangle</button><button data-tool="ellipse" class="tool">◯ Ellipse</button><button data-tool="polygon" class="tool">◇ Polygon</button></div><button id="finish-polygon" class="admin-quiet full">Finish polygon</button><p class="admin-hint">Drag to draw a shape. Select and drag an existing area to move it. For polygons, tap each corner then finish.</p>
+          <div class="admin-divider"></div><div class="section-row"><p class="admin-kicker">HIDDEN OBJECTS</p><button id="add-target" class="add-button">＋ Add</button></div><div id="target-items" class="target-items"></div>
+          <div id="target-properties" class="target-properties"></div>
+          <div class="admin-divider"></div><p class="admin-kicker">COMPLETION MESSAGE</p><label>Heading<input id="completion-heading" value="${escapeHtml(currentPage().completion.heading)}"></label><label>Message<textarea id="completion-message" rows="2">${escapeHtml(currentPage().completion.message)}</textarea></label>
+        </aside>
+        <main class="admin-canvas-area"><div class="canvas-toolbar"><span>SCENE EDITOR</span><span id="canvas-dimensions"></span><button id="preview" class="admin-quiet">Preview page ↗</button></div><div class="editor-stage"><div id="editor-canvas"></div><div id="empty-scene" class="empty-scene ${currentPage().scene.asset?'hidden':''}">Upload a background illustration to start editing.</div></div><div class="canvas-foot"><span>Single-image scene · coordinate-based hit areas</span><span>Changes are saved to draft only</span></div></main>
+      </div>
+    </div>`;
+  const bindText=(selector,fn)=>root.querySelector(selector).addEventListener('change',(e)=>{snapshot();fn(e.target.value);});
+  bindText('#game-title',(v)=>state.draft.title=v);
+  bindText('#page-title',(v)=>currentPage().title=v);
+  bindText('#completion-heading',(v)=>currentPage().completion.heading=v);
+  bindText('#completion-message',(v)=>currentPage().completion.message=v);
+  root.querySelectorAll('[data-tool]').forEach((button)=>button.addEventListener('click',()=>setTool(button.dataset.tool)));
+  root.querySelector('#finish-polygon').addEventListener('click',()=>{if(state.scene?.finishPolygon())refreshTargets();});
+  root.querySelector('#add-target').addEventListener('click',()=>{snapshot();const id='target-'+crypto.randomUUID();currentPage().targets.push({id,name:'New object',required:true,hitArea:{type:'rectangle',x:Math.max(0,currentPage().scene.width/2-50),y:Math.max(0,currentPage().scene.height/2-50),width:100,height:100}});selectTarget(id);});
+  root.querySelector('#background-file').addEventListener('change',uploadBackground);
+  root.querySelector('#undo').addEventListener('click',undo);
+  root.querySelector('#redo').addEventListener('click',redo);
+  root.querySelector('#save').addEventListener('click',saveDraft);
+  root.querySelector('#logout').addEventListener('click',async()=>{await adminRequest('/api/admin/logout',{method:'POST'});location.reload();});
+  root.querySelector('#preview').addEventListener('click',previewPage);
+  refreshTargets(); updateSaveState();
+}
+function setTool(tool){state.tool=tool;root.querySelectorAll('[data-tool]').forEach((b)=>b.classList.toggle('active',b.dataset.tool===tool));}
+function startCanvas(){
+  if(state.game)state.game.destroy(true);
+  const page=currentPage();root.querySelector('#canvas-dimensions').textContent=page.scene.width+' × '+page.scene.height;
+  if(!page.scene.asset)return;
+  root.querySelector('#empty-scene').classList.add('hidden');
+  state.game=new Phaser.Game({type:Phaser.AUTO,parent:'editor-canvas',backgroundColor:'#27231f',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH,width:page.scene.width,height:page.scene.height},render:{antialias:true},scene:[]});
+  state.game.scene.add('EditorScene',new EditorScene({draft:state.draft,onSelect:selectTarget,onChange:()=>{snapshot();refreshTargets();},getTool:()=>state.tool,getSelectedId:()=>state.selectedId,getPolygonMode:()=>false}),true);
+  state.scene=state.game.scene.getScene('EditorScene');
+}
+function refreshTargets(){
+  const list=root.querySelector('#target-items');if(!list)return;
+  list.innerHTML=currentPage().targets.map(t=>`<button class="target-row ${t.id===state.selectedId?'selected':''}" data-id="${escapeHtml(t.id)}"><span class="target-number">⌖</span><span>${escapeHtml(t.name)}</span><span class="target-type">${t.hitArea.type}</span></button>`).join('')||'<p class="admin-empty">No hidden objects yet. Draw a hit area on the image.</p>';
+  list.querySelectorAll('[data-id]').forEach(b=>b.addEventListener('click',()=>selectTarget(b.dataset.id)));
+  const target=currentPage().targets.find(t=>t.id===state.selectedId), panel=root.querySelector('#target-properties');
+  if(!target){panel.innerHTML='';return;}
+  panel.innerHTML=`<div class="section-row"><p class="admin-kicker">SELECTED OBJECT</p><button id="delete-target" class="delete-button">Delete</button></div><label>Object name<input id="target-name" value="${escapeHtml(target.name)}"></label><label class="check-label"><input id="target-required" type="checkbox" ${target.required?'checked':''}> Required to complete page</label>`;
+  panel.querySelector('#target-name').addEventListener('change',e=>{snapshot();target.name=e.target.value;refreshTargets();});
+  panel.querySelector('#target-required').addEventListener('change',e=>{snapshot();target.required=e.target.checked;});
+  panel.querySelector('#delete-target').addEventListener('click',()=>{snapshot();currentPage().targets=currentPage().targets.filter(t=>t.id!==target.id);state.selectedId=null;refreshTargets();state.scene?.renderAreas();});
+  state.scene?.renderAreas();
+}
+function selectTarget(id){state.selectedId=id;refreshTargets();state.scene?.renderAreas();}
+async function uploadBackground(event){
+  const file=event.target.files[0];if(!file)return;
+  if(file.size>6*1024*1024){alert('Image must be 6 MB or smaller.');return;}
+  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});
+  try{
+    const result=await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type})});
+    const image=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=result.asset;});
+    snapshot();currentPage().scene={mode:'single-image',asset:result.asset,width:image.naturalWidth,height:image.naturalHeight};
+    if(state.game){state.game.destroy(true);state.game=null;}startCanvas();root.querySelector('#empty-scene').classList.add('hidden');
+  }catch(error){alert(error.message);}
+}
+async function saveDraft(){
+  try{await adminRequest('/api/admin/draft',{method:'PUT',body:JSON.stringify(state.draft)});state.dirty=false;updateSaveState();root.querySelector('#save-state').textContent='Saved just now';}
+  catch(error){alert([error.message,...(error.details??[])].join('\n'));}
+}
+function undo(){if(!state.history.length)return;state.future.push(clone(state.draft));state.draft=state.history.pop();state.selectedId=null;renderEditor();if(state.game)state.game.destroy(true);state.game=null;startCanvas();}
+function redo(){if(!state.future.length)return;state.history.push(clone(state.draft));state.draft=state.future.pop();state.selectedId=null;renderEditor();if(state.game)state.game.destroy(true);state.game=null;startCanvas();}
+function previewPage(){sessionStorage.setItem('yhm:preview',JSON.stringify({title:state.draft.title,pages:[currentPage()],start_page_id:currentPage().id}));window.open('/preview.html','_blank');}
+async function boot(){
+  try{await adminRequest('/api/admin/session');await bootEditor();}
+  catch(error){if(error.status===401)renderLogin();else renderLogin(error.message);}
+}
+boot();
