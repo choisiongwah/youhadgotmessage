@@ -25,7 +25,7 @@ test('star and apple hit areas are independent from the cupboard interaction are
   const cupboard = target('cupboard').hitArea;
   assert.equal(contains(cupboard, { x: 266, y: 422 }), false, 'apple centre must not hit the cupboard');
   assert.equal(contains(cupboard, { x: 160, y: 250 }), false, 'star centre must not hit the cupboard');
-  assert.equal(contains(target('apple').hitArea, { x: 258, y: 490 }), true);
+  assert.equal(contains(target('apple').hitArea, { x: 266, y: 422 }), true);
   assert.equal(contains(target('star').hitArea, { x: 160, y: 250 }), true);
 });
 
