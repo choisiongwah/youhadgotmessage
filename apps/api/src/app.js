@@ -7,8 +7,9 @@ import { createPlayerDataRepository, seedDemoGame } from './player-data.js';
 import { createEditorRepository, validateEditorDraft } from './editor-data.js';
 import { createAdminAuth } from './admin-auth.js';
 import { randomUUID, createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, unlinkSync, existsSync } from 'node:fs';
 import { resolveAssetStorage } from './asset-storage.js';
+import { resolve, sep } from 'node:path';
 
 export function createApp({ config, db }) {
   const app = express();
@@ -66,6 +67,35 @@ export function createApp({ config, db }) {
     const rows = db.prepare("SELECT id, original_name AS originalName, mime_type AS mimeType, byte_size AS size, sha256, '/uploads/' || storage_name AS url, created_at AS createdAt, game_id AS gameId, page_id AS pageId, folder, asset_kind AS assetKind, metadata_json AS metadataJson FROM assets ORDER BY created_at DESC").all();
     const assets = rows.map(({ metadataJson, ...asset }) => ({ ...asset, metadata: JSON.parse(metadataJson || '{}') }));
     response.json({ assets });
+  });
+  app.delete('/api/admin/assets/:assetId', requireSameOrigin, adminAuth.requireAdmin, (request, response) => {
+    const asset=db.prepare('SELECT id, storage_name, original_name FROM assets WHERE id=?').get(request.params.assetId);
+    if(!asset)return response.status(404).json({error:'Asset not found.'});
+    const assetUrl='/uploads/'+asset.storage_name.split('/').map(encodeURIComponent).join('/');
+    const references=[];
+    const inspect=(value,path,seen=new Set())=>{
+      if(value===asset.id||value===assetUrl)return [path];
+      if(!value||typeof value!=='object'||seen.has(value))return [];
+      seen.add(value);
+      const found=[];
+      for(const [key,item] of Object.entries(value)){
+        if((key.toLowerCase().endsWith('assetid')||key==='assetId')&&item===asset.id)found.push(path+'.'+key);
+        else found.push(...inspect(item,path+'.'+key,seen));
+      }
+      return found;
+    };
+    for(const row of db.prepare('SELECT id,config_json FROM editor_drafts').all()){
+      try{references.push(...inspect(JSON.parse(row.config_json),'draft:'+row.id));}catch{}
+    }
+    for(const row of db.prepare('SELECT id,game_id,page_json FROM game_pages').all()){
+      try{references.push(...inspect(JSON.parse(row.page_json),'game:'+row.game_id+'/page:'+row.id));}catch{}
+    }
+    if(references.length)return response.status(409).json({error:'This asset is still used by game content. Remove its references before deleting it.',references:[...new Set(references)]});
+    const root=resolve(assetDirectory),file=resolve(root,asset.storage_name);
+    if(file!==root&&!file.startsWith(root+sep))return response.status(400).json({error:'Asset storage path is invalid.'});
+    if(existsSync(file))unlinkSync(file);
+    db.prepare('DELETE FROM assets WHERE id=?').run(asset.id);
+    response.json({deleted:true,id:asset.id});
   });
   app.post('/api/admin/assets', requireSameOrigin, adminAuth.requireAdmin, (request, response) => {
     const { data, mimeType, originalName = 'uploaded-asset', gameId = 'starter-game', pageId = null, folder = 'shared', metadata = {} } = request.body ?? {};
