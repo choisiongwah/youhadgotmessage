@@ -69,6 +69,7 @@ async function bootstrap() {
     parent: 'game-canvas',
     page,
     foundTargetIds,
+    interactionStates,
     onFound: (target) => ui.onFound(target),
     onMiss: () => ui.onMiss(),
     onReady: (instance) => { scene = instance; ui.setScene(instance); },
