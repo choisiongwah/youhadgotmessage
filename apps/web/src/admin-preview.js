@@ -9,5 +9,7 @@ if(!config){root.textContent='No preview is available. Open Preview from the edi
 else{
  const page=config.pages[0];const game={...config,page};
  const ui=renderPlayerShell(root,game,{initialFoundIds:[],onProgress:()=>{},onNext:()=>({completed:true})});
- createPlayerGame({parent:'game-canvas',page,onFound:target=>ui.onFound(target),onMiss:()=>ui.onMiss(),onReady:scene=>ui.setScene(scene)});
+ const debugBar=document.createElement('div');debugBar.className='preview-debug-bar';debugBar.innerHTML='<label><input id="debug-hit-areas" type="checkbox"> Show hit areas</label>';
+ root.querySelector('.player').insertBefore(debugBar,root.querySelector('.scene-section'));
+ createPlayerGame({parent:'game-canvas',page,onFound:target=>ui.onFound(target),onMiss:()=>ui.onMiss(),onReady:scene=>{ui.setScene(scene);debugBar.querySelector('#debug-hit-areas').addEventListener('change',event=>scene.setDebugHitAreas(event.target.checked));}});
 }
