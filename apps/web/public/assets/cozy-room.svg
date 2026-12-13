@@ -27,6 +27,6 @@
  <path d="M240 475q-20-42 18-58 35 0 35 39 0 25-20 42Z" fill="#c94f42" stroke="#923d35" stroke-width="7"/><path d="M258 418q-5-28 18-34" stroke="#587c52" stroke-width="9" fill="none" stroke-linecap="round"/>
  <path d="M718 365q-18-38 10-68 26-24 52 0 29 30 10 68l-20 125h-34Z" fill="#557f9d" stroke="#3f637f" stroke-width="8"/><path d="M754 303v192M724 325h60" stroke="#d6e2e7" stroke-width="7"/><path d="M714 493q40 35 80 0" fill="none" stroke="#3f637f" stroke-width="9"/>
  <path d="M465 795h55v45h-55z" fill="#6e9b72" stroke="#47744f" stroke-width="7"/><path d="M520 805q32-3 28 28-8 18-28 7" fill="none" stroke="#47744f" stroke-width="8"/>
- <!-- The final collectible is drawn by the player scene only after the safe is unlocked. -->
+ <path d="M735 1085q-12-15 0-28l15-13 15 13q12 13 0 28l-15 22Z" fill="#d9b45e" stroke="#9d793d" stroke-width="6"/><circle cx="750" cy="1070" r="7" fill="#8a673a"/><path d="M750 1107v18m0-10h-16m16 5h16" stroke="#9d793d" stroke-width="6" stroke-linecap="round"/>
  <circle cx="875" cy="120" r="34" fill="#f4dfb9" opacity=".45"/>
 </svg>
