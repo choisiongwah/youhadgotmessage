@@ -2,7 +2,7 @@
 
 **Project:** You Had Got Message  
 **Baseline:** 2026-12-13  
-**Current overall status:** M1–M4 merged to main. M5 interactive-scene foundations are under implementation; mobile player validation remains a manual follow-up.
+**Current overall status:** M1–M4 merged to main. M5 interactive scene authoring and player runtime are implemented on the feature branch; final CI verification and merge are pending. Manual Android/player validation remains a follow-up.
 
 ## Phase summary
 | Phase | Scope | Status | Exit evidence |
@@ -11,8 +11,8 @@
 | M1 | JavaScript workspace, Vite, Express, SQLite, shared validation | DONE | [PR #1](https://github.com/choisiongwah/youhadgotmessage/pull/1) |
 | M2 | Phaser player vertical slice | MERGED; device validation pending | [PR #2](https://github.com/choisiongwah/youhadgotmessage/pull/2) |
 | M3 | Page flow, progress persistence and resume API | MERGED; multi-page authoring remains | [PR #3](https://github.com/choisiongwah/youhadgotmessage/pull/3) |
-| M4 | Single-image visual editor | IN PROGRESS | Admin login, image upload, hit-area tools, draft save and preview |
-| M5 | Layered scene editor | NOT STARTED | Layer transforms, ordering, visibility and layer-local hit testing |
+| M4 | Single-image visual editor | DONE | [PR #4](https://github.com/choisiongwah/youhadgotmessage/pull/4) |
+| M5 | Interactive layered scene editor | IN REVIEW | [PR #5](https://github.com/choisiongwah/youhadgotmessage/pull/5), CI and manual guide |
 | M6 | Publishing | NOT STARTED | Draft/published lifecycle and immutable snapshots |
 | M7 | Hardening | NOT STARTED | Asset validation, backups, mobile hardening and deployment |
 
