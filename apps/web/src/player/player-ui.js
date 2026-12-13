@@ -41,7 +41,7 @@ export function renderPlayerShell(root, game, options = {}) {
     const bounds = thumbnailBounds(target.hitArea);
     const scale = Math.min(38 / Math.max(1, bounds.width), 38 / Math.max(1, bounds.height));
     const scene = game.page.scene;
-    const image = scene.asset ? 'background-image:url(' + JSON.stringify(scene.asset) + ');background-size:' + (scene.width * scale) + 'px ' + (scene.height * scale) + 'px;background-position:' + (22 - bounds.centerX * scale) + 'px ' + (22 - bounds.centerY * scale) + 'px' : '';
+    const image = scene.asset ? 'background-image:url(' + escapeHtml(JSON.stringify(scene.asset)) + ');background-size:' + (scene.width * scale) + 'px ' + (scene.height * scale) + 'px;background-position:' + (22 - bounds.centerX * scale) + 'px ' + (22 - bounds.centerY * scale) + 'px' : '';
     return '<div class="target-chip" data-target="' + escapeHtml(target.id) + '"><span class="target-thumb" style="' + image + '" aria-hidden="true"></span><span>' + escapeHtml(target.name) + '</span></div>';
   }).join('');
 
