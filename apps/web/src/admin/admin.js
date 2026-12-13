@@ -121,7 +121,7 @@ function startCanvas(){
   if(!page.scene.asset)return;
   root.querySelector('#empty-scene').classList.add('hidden');
   state.game=new Phaser.Game({type:Phaser.AUTO,parent:'editor-canvas',backgroundColor:'#27231f',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH,width:page.scene.width,height:page.scene.height},render:{antialias:true},scene:[]});
-  state.game.scene.add('EditorScene',new EditorScene({draft:state.draft,onSelect:selectTarget,onChange:()=>{snapshot();refreshTargets();},onSelectLayer:(id)=>{state.selectedLayerId=id;refreshLayers();},onLayerChange:(phase)=>{if(phase==='before')snapshot();else{refreshLayers();refreshTargets();}},getTool:()=>state.tool,getSelectedId:()=>state.selectedId,getSelectedLayerId:()=>state.selectedLayerId}),true);
+  state.game.scene.add('EditorScene',new EditorScene({draft:state.draft,onSelect:selectTarget,onChange:()=>{snapshot();refreshTargets();},onSelectLayer:(id)=>{state.selectedLayerId=id;if(id)state.selectedId=null;refreshLayers();refreshTargets();},onLayerChange:(phase)=>{if(phase==='before')snapshot();else{refreshLayers();refreshTargets();}},getTool:()=>state.tool,getSelectedId:()=>state.selectedId,getSelectedLayerId:()=>state.selectedLayerId}),true);
   state.scene=state.game.scene.getScene('EditorScene');
 }
 function refreshTargets(){
@@ -177,7 +177,7 @@ function refreshTargets(){
   panel.querySelector('#delete-target').addEventListener('click',()=>{snapshot();currentPage().targets=currentPage().targets.filter(t=>t.id!==target.id);state.selectedId=null;refreshTargets();state.scene?.renderAreas();});
   state.scene?.renderAreas();
 }
-function selectTarget(id,focus=false){state.selectedId=id;refreshTargets();if(id&&focus)state.scene?.focusTarget(id);else state.scene?.renderAreas();}
+function selectTarget(id,focus=false){state.selectedId=id;if(id)state.selectedLayerId=null;refreshTargets();refreshLayers();if(id&&focus)state.scene?.focusTarget(id);else state.scene?.renderAreas();}
 async function uploadBackground(event){
   const file=event.target.files[0];if(!file)return;
   if(file.size>6*1024*1024){alert('Image must be 6 MB or smaller.');return;}
