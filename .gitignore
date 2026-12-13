@@ -2,11 +2,22 @@ node_modules/
 .pnpm-store/
 dist/
 coverage/
+
+# Local environment and secrets
 .env
 .env.*
 !.env.example
-data/*
-!data/.gitkeep
+
+# Runtime data: SQLite databases, WAL/SHM files, admin uploads and authored games
+/data/*
+!/data/.gitkeep
+/apps/api/data/
+*.sqlite
+*.sqlite3
+*.db
+*-wal
+*-shm
+
 *.log
 .DS_Store
 .vscode/
