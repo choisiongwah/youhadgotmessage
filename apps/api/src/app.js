@@ -6,7 +6,7 @@ import { createSystemRepository } from './repositories/system-repository.js';
 import { createPlayerDataRepository, seedDemoGame } from './player-data.js';
 import { createEditorRepository, validateEditorDraft } from './editor-data.js';
 import { createAdminAuth } from './admin-auth.js';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -51,21 +51,39 @@ export function createApp({ config, db }) {
     if (errors.length) return response.status(400).json({ error: 'Draft validation failed.', details: errors });
     response.json(editor.saveDraft(request.body));
   });
+  app.get('/api/admin/assets', adminAuth.requireAdmin, (_request, response) => {
+    const assets = db.prepare('SELECT id, original_name AS originalName, mime_type AS mimeType, byte_size AS size, sha256, created_at AS createdAt FROM assets ORDER BY created_at DESC').all();
+    response.json({ assets });
+  });
   app.post('/api/admin/assets', requireSameOrigin, adminAuth.requireAdmin, (request, response) => {
-    const { data, mimeType } = request.body ?? {};
-    const allowed = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
-    if (!allowed[mimeType] || typeof data !== 'string' || data.length > 8 * 1024 * 1024) {
-      return response.status(400).json({ error: 'Upload a PNG, JPEG or WebP image under 6 MB.' });
+    const { data, mimeType, originalName = 'uploaded-asset' } = request.body ?? {};
+    const allowed = {
+      'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp',
+      'audio/mpeg': 'mp3', 'audio/ogg': 'ogg', 'audio/wav': 'wav',
+      'font/woff2': 'woff2'
+    };
+    if (!allowed[mimeType] || typeof data !== 'string' || data.length > 16 * 1024 * 1024) {
+      return response.status(400).json({ error: 'Supported files: PNG, JPEG, WebP, MP3, OGG, WAV and WOFF2 (maximum 12 MB).' });
     }
     const buffer = Buffer.from(data, 'base64');
-    const valid = mimeType === 'image/png' ? buffer.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
-      : mimeType === 'image/jpeg' ? buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
-      : buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
-    if (!valid || buffer.length > 6 * 1024 * 1024) return response.status(400).json({ error: 'Image data is invalid or exceeds 6 MB.' });
-    const extension = allowed[mimeType];
-    const filename = randomUUID() + '.' + extension;
-    writeFileSync(join(assetDirectory, filename), buffer, { flag: 'wx' });
-    response.status(201).json({ asset: '/uploads/' + filename, mimeType, size: buffer.length });
+    const signatures = {
+      'image/png': () => buffer.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])),
+      'image/jpeg': () => buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff,
+      'image/webp': () => buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP',
+      'audio/mpeg': () => buffer.length > 3 && (buffer.toString('ascii', 0, 3) === 'ID3' || (buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0)),
+      'audio/ogg': () => buffer.toString('ascii', 0, 4) === 'OggS',
+      'audio/wav': () => buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WAVE',
+      'font/woff2': () => buffer.toString('ascii', 0, 4) === 'wOF2'
+    };
+    if (!buffer.length || buffer.length > 12 * 1024 * 1024 || !signatures[mimeType]()) return response.status(400).json({ error: 'File signature is invalid or file exceeds 12 MB.' });
+    const storageName = randomUUID() + '.' + allowed[mimeType];
+    const assetId = randomUUID();
+    const checksum = createHash('sha256').update(buffer).digest('hex');
+    writeFileSync(join(assetDirectory, storageName), buffer, { flag: 'wx' });
+    db.prepare('INSERT INTO assets (id, original_name, storage_name, mime_type, byte_size, sha256) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(assetId, String(originalName).slice(0, 180), storageName, mimeType, buffer.length, checksum);
+    response.status(201).json({ id: assetId, asset: '/uploads/' + storageName, mimeType, size: buffer.length, sha256: checksum });
+
   });
 
   app.get('/api/games/:gameId', (request, response) => {

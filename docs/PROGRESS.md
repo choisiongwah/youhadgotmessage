@@ -2,7 +2,7 @@
 
 **Project:** You Had Got Message  
 **Baseline:** 2026-12-13  
-**Current overall status:** M1–M3 merged to main. M4 single-image editor is under implementation; mobile player validation remains a manual follow-up.
+**Current overall status:** M1–M4 merged to main. M5 interactive-scene foundations are under implementation; mobile player validation remains a manual follow-up.
 
 ## Phase summary
 | Phase | Scope | Status | Exit evidence |

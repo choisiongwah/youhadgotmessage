@@ -1,0 +1,314 @@
+{
+  "id": "mystery-room",
+  "title": "The Mystery Room — Interactive Scene Example",
+  "scene": {
+    "width": 960,
+    "height": 1280,
+    "variants": [
+      {
+        "id": "day",
+        "label": "Day",
+        "backgroundAsset": "/assets/cozy-room.svg",
+        "lighting": "day"
+      },
+      {
+        "id": "night",
+        "label": "Night",
+        "backgroundAsset": "/assets/cozy-room.svg",
+        "lighting": "night"
+      }
+    ]
+  },
+  "layers": [
+    {
+      "id": "room-background",
+      "name": "Room background",
+      "type": "image",
+      "asset": "/assets/cozy-room.svg",
+      "depth": 0,
+      "visible": true
+    },
+    {
+      "id": "furniture",
+      "name": "Furniture props",
+      "type": "group",
+      "depth": 10,
+      "visible": true
+    },
+    {
+      "id": "interactive-props",
+      "name": "Interactive props",
+      "type": "group",
+      "depth": 20,
+      "visible": true
+    },
+    {
+      "id": "foreground",
+      "name": "Foreground",
+      "type": "group",
+      "depth": 40,
+      "visible": true
+    }
+  ],
+  "interactions": [
+    {
+      "id": "cupboard",
+      "name": "Cupboard",
+      "kind": "container",
+      "initialState": "closed",
+      "states": [
+        {
+          "id": "closed",
+          "asset": "cupboard-closed"
+        },
+        {
+          "id": "open",
+          "asset": "cupboard-open"
+        }
+      ],
+      "hitArea": {
+        "type": "rectangle",
+        "x": 95,
+        "y": 270,
+        "width": 230,
+        "height": 390
+      },
+      "action": {
+        "type": "toggle_state",
+        "effects": {
+          "open": [
+            {
+              "type": "reveal",
+              "objectId": "brass-key"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "drawer",
+      "name": "Desk drawer",
+      "kind": "container",
+      "initialState": "closed",
+      "states": [
+        {
+          "id": "closed",
+          "asset": "drawer-closed"
+        },
+        {
+          "id": "open",
+          "asset": "drawer-open"
+        }
+      ],
+      "condition": {
+        "type": "object_found",
+        "objectId": "brass-key"
+      },
+      "hitArea": {
+        "type": "rectangle",
+        "x": 405,
+        "y": 600,
+        "width": 190,
+        "height": 80
+      },
+      "action": {
+        "type": "toggle_state",
+        "effects": {
+          "open": [
+            {
+              "type": "reveal",
+              "objectId": "letter"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "wall-switch",
+      "name": "Wall light switch",
+      "kind": "toggle",
+      "initialState": "off",
+      "states": [
+        {
+          "id": "off",
+          "asset": "switch-off"
+        },
+        {
+          "id": "on",
+          "asset": "switch-on"
+        }
+      ],
+      "hitArea": {
+        "type": "rectangle",
+        "x": 820,
+        "y": 300,
+        "width": 70,
+        "height": 110
+      },
+      "action": {
+        "type": "toggle_state",
+        "effects": {
+          "on": [
+            {
+              "type": "set_scene_property",
+              "property": "lighting",
+              "value": "warm"
+            }
+          ],
+          "off": [
+            {
+              "type": "set_scene_property",
+              "property": "lighting",
+              "value": "dim"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "letter",
+      "name": "Envelope and letter",
+      "kind": "inspect",
+      "initialState": "closed",
+      "visibleWhen": {
+        "type": "state_is",
+        "objectId": "drawer",
+        "value": "open"
+      },
+      "hitArea": {
+        "type": "rectangle",
+        "x": 450,
+        "y": 715,
+        "width": 145,
+        "height": 95
+      },
+      "action": {
+        "type": "inspect"
+      },
+      "modal": {
+        "title": "A note from the owner",
+        "body": "The safe code is 4812. The key is only the beginning…",
+        "imageAsset": null
+      }
+    },
+    {
+      "id": "safe",
+      "name": "Combination safe",
+      "kind": "password",
+      "initialState": "locked",
+      "states": [
+        {
+          "id": "locked",
+          "asset": "safe-locked"
+        },
+        {
+          "id": "unlocked",
+          "asset": "safe-open"
+        }
+      ],
+      "hitArea": {
+        "type": "rectangle",
+        "x": 650,
+        "y": 700,
+        "width": 220,
+        "height": 260
+      },
+      "action": {
+        "type": "password"
+      },
+      "password": {
+        "expected": "4812",
+        "successState": "unlocked",
+        "failureMessage": "That code does not work. Check the letter again.",
+        "successEffects": [
+          {
+            "type": "reveal",
+            "objectId": "final-token"
+          }
+        ]
+      }
+    },
+    {
+      "id": "day-night",
+      "name": "Day / night control",
+      "kind": "scene_variant",
+      "initialState": "day",
+      "states": [
+        {
+          "id": "day"
+        },
+        {
+          "id": "night"
+        }
+      ],
+      "hitArea": {
+        "type": "rectangle",
+        "x": 80,
+        "y": 90,
+        "width": 150,
+        "height": 95
+      },
+      "action": {
+        "type": "toggle_state",
+        "effects": {
+          "day": [
+            {
+              "type": "set_scene_variant",
+              "variantId": "day"
+            }
+          ],
+          "night": [
+            {
+              "type": "set_scene_variant",
+              "variantId": "night"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "brass-key",
+      "name": "Brass key",
+      "kind": "findable",
+      "visibleWhen": {
+        "type": "state_is",
+        "objectId": "cupboard",
+        "value": "open"
+      },
+      "hitArea": {
+        "type": "ellipse",
+        "x": 205,
+        "y": 520,
+        "radiusX": 28,
+        "radiusY": 18
+      }
+    },
+    {
+      "id": "final-token",
+      "name": "Final token",
+      "kind": "findable",
+      "visibleWhen": {
+        "type": "state_is",
+        "objectId": "safe",
+        "value": "unlocked"
+      },
+      "hitArea": {
+        "type": "ellipse",
+        "x": 760,
+        "y": 890,
+        "radiusX": 35,
+        "radiusY": 30
+      }
+    }
+  ],
+  "sequence": [
+    "open cupboard",
+    "find brass key",
+    "open drawer",
+    "inspect letter",
+    "read code 4812",
+    "unlock safe",
+    "find final token"
+  ],
+  "notes": "Illustrative authoring fixture. Art asset IDs are placeholders until the corresponding prop files are uploaded in the editor."
+}
