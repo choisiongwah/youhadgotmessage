@@ -4,7 +4,7 @@ import { adminRequest } from './admin-api.js';
 import { EditorScene } from './editor-scene.js';
 
 const root = document.querySelector('#app');
-const state = { draft: null, pageIndex: 0, selectedId: null, selectedLayerId: null, tool: 'select', history: [], future: [], game: null, scene: null, dirty: false, assets: [], assetFolder: 'props' };
+const state = { draft: null, games: [], gameId: 'starter-game', pageIndex: 0, selectedId: null, selectedLayerId: null, tool: 'select', history: [], future: [], game: null, scene: null, dirty: false, assets: [], assetFolder: 'props' };
 const currentPage = () => state.draft.pages[state.pageIndex];
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -18,16 +18,20 @@ function renderLogin(message='') {
     catch(error) { renderLogin(error.message); }
   });
 }
-async function bootEditor() {
-  state.draft=await adminRequest('/api/admin/draft');
+async function bootEditor(gameId = state.gameId) {
+  state.games=(await adminRequest('/api/admin/games')).games;
+  state.gameId=gameId;
+  state.draft=await adminRequest('/api/admin/draft?gameId='+encodeURIComponent(gameId));
   state.assets=(await adminRequest('/api/admin/assets')).assets;
+  state.pageIndex=0; state.selectedId=null; state.selectedLayerId=null;
+  state.history=[]; state.future=[]; state.dirty=false;
   renderEditor();
   startCanvas();
 }
 function renderEditor() {
   root.innerHTML = `
     <div class="admin-app">
-      <header class="admin-top"><a class="admin-logo" href="/">YHM <span>STUDIO</span></a><div class="admin-top-actions"><span id="save-state">All changes saved</span><button id="undo" class="admin-quiet">↶ Undo</button><button id="redo" class="admin-quiet">↷ Redo</button><button id="save" class="admin-primary small">Save draft</button><button id="logout" class="admin-quiet">Sign out</button></div></header>
+      <header class="admin-top"><a class="admin-logo" href="/">YHM <span>STUDIO</span></a><label class="game-switch-label">Editing<select id="game-switcher">${state.games.map(game=>'<option value="'+escapeHtml(game.id)+'">'+escapeHtml(game.title)+' · '+escapeHtml(game.kind)+'</option>').join('')}</select></label><div class="admin-top-actions"><span id="save-state">All changes saved</span><button id="undo" class="admin-quiet">↶ Undo</button><button id="redo" class="admin-quiet">↷ Redo</button><button id="save" class="admin-primary small">Save draft</button><button id="logout" class="admin-quiet">Sign out</button></div></header>
       <div class="admin-workspace">
         <aside class="admin-sidebar">
           <p class="admin-kicker">GAME SETTINGS</p><label>Game title<input id="game-title" value="${escapeHtml(state.draft.title)}"></label>
@@ -42,6 +46,11 @@ function renderEditor() {
         <main class="admin-canvas-area"><div class="canvas-toolbar"><span>SCENE EDITOR</span><span id="canvas-dimensions"></span><button id="preview" class="admin-quiet">Preview page ↗</button></div><div class="editor-stage"><div id="editor-canvas"></div><div id="empty-scene" class="empty-scene ${currentPage().scene.asset?'hidden':''}">Upload a background illustration to start editing.</div></div><div class="canvas-foot"><span>Single-image scene · coordinate-based hit areas</span><span>Changes are saved to draft only</span></div></main>
       </div>
     </div>`;
+  root.querySelector('#game-switcher').value=state.gameId;
+  root.querySelector('#game-switcher').addEventListener('change',async event=>{
+    if(state.dirty && !confirm('Discard unsaved changes and switch games?')){event.target.value=state.gameId;return;}
+    try{await bootEditor(event.target.value);}catch(error){alert(error.message);event.target.value=state.gameId;}
+  });
   const bindText=(selector,fn)=>root.querySelector(selector).addEventListener('change',(e)=>{snapshot();fn(e.target.value);});
   bindText('#game-title',(v)=>state.draft.title=v);
   bindText('#page-title',(v)=>currentPage().title=v);
@@ -219,7 +228,7 @@ function refreshAudioAssets(){const list=root.querySelector('#audio-list');if(!l
 async function uploadFont(event){const file=event.target.files[0];if(!file)return;if(file.size>12*1024*1024){alert('Font must be 12 MB or smaller.');return;}const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});try{await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:'font/woff2',originalName:file.name,...assetUploadContext('fonts')})});await refreshAssets();}catch(error){alert(error.message);}}
 function refreshFontAssets(){const list=root.querySelector('#font-list');if(!list)return;list.innerHTML=state.assets.filter(a=>a.mimeType==='font/woff2').map(a=>'<div class="target-row"><span>Aa</span><span>'+escapeHtml(a.originalName)+'</span></div>').join('')||'<p class="admin-hint">No WOFF2 fonts uploaded yet.</p>';}
 async function saveDraft(){
-  try{await adminRequest('/api/admin/draft',{method:'PUT',body:JSON.stringify(state.draft)});state.dirty=false;updateSaveState();root.querySelector('#save-state').textContent='Saved just now';}
+  try{await adminRequest('/api/admin/draft',{method:'PUT',body:JSON.stringify(state.draft)});state.dirty=false;state.games=(await adminRequest('/api/admin/games')).games;updateSaveState();root.querySelector('#save-state').textContent='Saved just now';}
   catch(error){alert([error.message,...(error.details??[])].join('\n'));}
 }
 function undo(){if(!state.history.length)return;state.future.push(clone(state.draft));state.draft=state.history.pop();state.selectedId=null;renderEditor();if(state.game)state.game.destroy(true);state.game=null;startCanvas();}
