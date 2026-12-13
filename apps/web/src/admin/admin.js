@@ -68,11 +68,39 @@ function startCanvas(){
 }
 function refreshTargets(){
   const list=root.querySelector('#target-items');if(!list)return;
-  list.innerHTML=currentPage().targets.map(t=>`<button class="target-row ${t.id===state.selectedId?'selected':''}" data-id="${escapeHtml(t.id)}"><span class="target-number">⌖</span><span>${escapeHtml(t.name)}</span><span class="target-type">${t.hitArea.type}</span></button>`).join('')||'<p class="admin-empty">No hidden objects yet. Draw a hit area on the image.</p>';
+  list.innerHTML=currentPage().targets.map(t=>`<button class="target-row ${t.id===state.selectedId?'selected':''}" data-id="${escapeHtml(t.id)}"><span class="target-number">⌖</span><span>${escapeHtml(t.name)}</span><span class="target-type">${t.interaction?.kind??t.hitArea.type}</span></button>`).join('')||'<p class="admin-empty">No hidden objects yet. Draw a hit area on the image.</p>';
   list.querySelectorAll('[data-id]').forEach(b=>b.addEventListener('click',()=>selectTarget(b.dataset.id)));
-  const target=currentPage().targets.find(t=>t.id===state.selectedId), panel=root.querySelector('#target-properties');
+  const target=currentPage().targets.find(t=>t.id===state.selectedId),panel=root.querySelector('#target-properties');
   if(!target){panel.innerHTML='';return;}
-  panel.innerHTML=`<div class="section-row"><p class="admin-kicker">SELECTED OBJECT</p><button id="delete-target" class="delete-button">Delete</button></div><label>Object name<input id="target-name" value="${escapeHtml(target.name)}"></label><label class="check-label"><input id="target-required" type="checkbox" ${target.required?'checked':''}> Required to complete page</label>`;
+  target.interaction ??= null;
+  panel.innerHTML=`<div class="section-row"><p class="admin-kicker">SELECTED OBJECT</p><button id="delete-target" class="delete-button">Delete</button></div>
+    <label>Object name<input id="target-name" value="${escapeHtml(target.name)}"></label>
+    <label class="check-label"><input id="target-required" type="checkbox" ${target.required?'checked':''}> Required to complete page</label>
+    <div class="admin-divider"></div><p class="admin-kicker">BEHAVIOUR</p>
+    <label>Interaction type<select id="interaction-kind"><option value="">Hidden object only</option><option value="container">Container (open / close)</option><option value="toggle">Toggle (on / off)</option><option value="inspect">Inspect / read clue</option><option value="password">Passcode lock</option></select></label>
+    <div id="interaction-fields"></div>`;
+  const kind=target.interaction?.kind??'';
+  panel.querySelector('#interaction-kind').value=kind;
+  const fields=panel.querySelector('#interaction-fields');
+  const renderFields=()=>{
+    const type=panel.querySelector('#interaction-kind').value;
+    if(!type){fields.innerHTML='';return;}
+    const def=target.interaction??{id:target.id,kind:type,initialState:type==='password'?'locked':type==='toggle'?'off':'closed',states:type==='toggle'?[{id:'off'},{id:'on'}]:[{id:'closed'},{id:'open'}],action:{type:type==='inspect'?'inspect':type==='password'?'password':'toggle_state'}};
+    target.interaction=def;def.kind=type;def.id=target.id;
+    if(type==='inspect'){def.action={type:'inspect'};def.modal??={title:target.name,body:'Add the clue or message shown to the player.'};fields.innerHTML=`<label>Modal heading<input id="interaction-title" value="${escapeHtml(def.modal.title)}"></label><label>Clue / message<textarea id="interaction-body" rows="3">${escapeHtml(def.modal.body)}</textarea></label>`;}
+    else if(type==='password'){def.action={type:'password'};def.password??={expected:'1234',successState:'unlocked',failureMessage:'Incorrect code.'};fields.innerHTML=`<label>Passcode<input id="interaction-code" value="${escapeHtml(def.password.expected)}"></label><label>Wrong code message<input id="interaction-failure" value="${escapeHtml(def.password.failureMessage)}"></label>`;}
+    else {def.action={type:'toggle_state'};def.states=type==='toggle'?[{id:'off'},{id:'on'}]:[{id:'closed'},{id:'open'}];def.initialState??=def.states[0].id;fields.innerHTML=`<label>Initial state<select id="interaction-initial"><option value="${def.states[0].id}">${def.states[0].id}</option><option value="${def.states[1].id}">${def.states[1].id}</option></select></label>`;fields.querySelector('#interaction-initial').value=def.initialState;}
+    fields.querySelectorAll('input,textarea,select').forEach(el=>el.addEventListener('change',()=>{
+      snapshot();
+      if(el.id==='interaction-title')def.modal.title=el.value;
+      if(el.id==='interaction-body')def.modal.body=el.value;
+      if(el.id==='interaction-code')def.password.expected=el.value;
+      if(el.id==='interaction-failure')def.password.failureMessage=el.value;
+      if(el.id==='interaction-initial')def.initialState=el.value;
+    }));
+  };
+  panel.querySelector('#interaction-kind').addEventListener('change',()=>{snapshot();const type=panel.querySelector('#interaction-kind').value;target.interaction=type?{id:target.id,kind:type}:null;renderFields();refreshTargets();});
+  if(kind)renderFields();
   panel.querySelector('#target-name').addEventListener('change',e=>{snapshot();target.name=e.target.value;refreshTargets();});
   panel.querySelector('#target-required').addEventListener('change',e=>{snapshot();target.required=e.target.checked;});
   panel.querySelector('#delete-target').addEventListener('click',()=>{snapshot();currentPage().targets=currentPage().targets.filter(t=>t.id!==target.id);state.selectedId=null;refreshTargets();state.scene?.renderAreas();});
