@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { demoGame } from './demo-game.js';
+import { applyDayNightOverlay } from './player-scene.js';
 import { createInteractionState, applyInteraction, isObjectVisible } from '@yhm/shared';
 
 const page = demoGame.page;
@@ -77,4 +78,18 @@ test('day/night control toggles between day and night states', () => {
   const day = applyInteraction(control, states['day-night'], { states, foundObjectIds: [] });
   assert.equal(day.ok, true);
   assert.equal(day.state, 'day');
+});
+
+test('day/night renderer applies visible opacity above all scene layers', () => {
+  const calls = [];
+  const overlay = {
+    setFillStyle: (...args) => { calls.push(['fill', ...args]); return overlay; },
+    setAlpha: (alpha) => { calls.push(['alpha', alpha]); return overlay; },
+    setDepth: (depth) => { calls.push(['depth', depth]); return overlay; },
+  };
+  applyDayNightOverlay(overlay, 'night', 1001);
+  assert.deepEqual(calls, [['fill', 0x101827, 1], ['alpha', 0.34], ['depth', 1001]]);
+  calls.length = 0;
+  applyDayNightOverlay(overlay, 'day', 1001);
+  assert.deepEqual(calls, [['fill', 0x101827, 1], ['alpha', 0], ['depth', 1001]]);
 });
