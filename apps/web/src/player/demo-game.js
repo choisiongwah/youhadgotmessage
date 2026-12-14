@@ -284,10 +284,10 @@ export const demoGame = { id: 'demo-hidden-room', title: 'The Cosy Room', page: 
       "required": false,
       "hitArea": {
         "type": "rectangle",
-        "x": 60,
-        "y": 95,
-        "width": 150,
-        "height": 95
+        "x": 830,
+        "y": 75,
+        "width": 90,
+        "height": 90
       },
       "interaction": {
         "id": "day-night",
