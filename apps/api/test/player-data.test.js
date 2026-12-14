@@ -13,6 +13,22 @@ function setup() {
   return { db, repository: createPlayerDataRepository(db) };
 }
 
+test('seed migration corrects the legacy day/night hotspot to the visible sun', () => {
+  const { db, repository } = setup();
+  const page = repository.getGame('demo-hidden-room').pages[0];
+  const control = page.targets.find((target) => target.id === 'day-night');
+  assert.deepEqual(control.hitArea, { type: 'rectangle', x: 830, y: 75, width: 90, height: 90 });
+
+  control.hitArea = { type: 'rectangle', x: 60, y: 95, width: 150, height: 95 };
+  db.prepare('UPDATE game_pages SET page_json = ? WHERE id = ? AND game_id = ?')
+    .run(JSON.stringify(page), page.id, 'demo-hidden-room');
+  seedDemoGame(db);
+
+  const migrated = repository.getGame('demo-hidden-room').pages[0].targets.find((target) => target.id === 'day-night');
+  assert.deepEqual(migrated.hitArea, { type: 'rectangle', x: 830, y: 75, width: 90, height: 90 });
+  db.close();
+});
+
 test('published demo game can be loaded and a player session resumes its page progress', () => {
   const { db, repository } = setup();
   const game = repository.getGame('demo-hidden-room');
