@@ -119,18 +119,18 @@ function refreshPreviewControls(){
   const objectSelect=root.querySelector('#preview-interaction'),stateSelect=root.querySelector('#preview-state'),lightingSelect=root.querySelector('#preview-lighting');
   if(!objectSelect||!stateSelect||!lightingSelect)return;
   const options=currentPage().targets.filter(t=>t.interaction?.states?.length===2);
-  if(!options.length){objectSelect.innerHTML='<option value="">No stateful objects</option>';stateSelect.innerHTML='<option value="">—</option>';objectSelect.disabled=true;stateSelect.disabled=true;}
+  if(!options.length){objectSelect.innerHTML='<option value="">No stateful objects</option>';stateSelect.innerHTML='<option value="">—</option>';objectSelect.disabled=true;stateSelect.disabled=true;state.previewInteractionId=null;}
   else{
-    objectSelect.disabled=false;stateSelect.disabled=false;
-    if(!options.some(t=>t.interaction.id===state.previewInteractionId))state.previewInteractionId=(currentPage().targets.find(t=>t.id===state.selectedId&&t.interaction?.states?.length===2)?.interaction.id??options[0].interaction.id);
-    objectSelect.innerHTML=options.map(t=>'<option value="'+escapeHtml(t.interaction.id)+'">'+escapeHtml(t.name)+'</option>').join('');objectSelect.value=state.previewInteractionId;
-    const target=options.find(t=>t.interaction.id===state.previewInteractionId),states=target.interaction.states;
-    state.previewStates[state.previewInteractionId]??=target.interaction.initialState??states[0].id;
-    stateSelect.innerHTML=states.map(item=>'<option value="'+escapeHtml(item.id)+'">'+escapeHtml(item.id)+'</option>').join('');stateSelect.value=state.previewStates[state.previewInteractionId];
+    objectSelect.disabled=false;
+    if(state.previewInteractionId!=='__base__'&&!options.some(t=>t.interaction.id===state.previewInteractionId))state.previewInteractionId=(currentPage().targets.find(t=>t.id===state.selectedId&&t.interaction?.states?.length===2)?.interaction.id??options[0].interaction.id);
+    objectSelect.innerHTML='<option value="__base__">Base scene</option>'+options.map(t=>'<option value="'+escapeHtml(t.interaction.id)+'">'+escapeHtml(t.name)+'</option>').join('');objectSelect.value=state.previewInteractionId??'__base__';
+    const target=options.find(t=>t.interaction.id===state.previewInteractionId);
+    if(!target){stateSelect.disabled=true;stateSelect.innerHTML='<option value="">—</option>';}
+    else{stateSelect.disabled=false;const states=target.interaction.states;state.previewStates[state.previewInteractionId]??=target.interaction.initialState??states[0].id;stateSelect.innerHTML=states.map(item=>'<option value="'+escapeHtml(item.id)+'">'+escapeHtml(item.id)+'</option>').join('');stateSelect.value=state.previewStates[state.previewInteractionId];}
   }
   lightingSelect.value=state.previewLighting;
   objectSelect.onchange=()=>{state.previewInteractionId=objectSelect.value;refreshPreviewControls();refreshLayers();state.scene?.setPreview(state.previewStates,state.previewLighting);};
-  stateSelect.onchange=()=>{state.previewStates[state.previewInteractionId]=stateSelect.value;refreshLayers();state.scene?.setPreview(state.previewStates,state.previewLighting);};
+  stateSelect.onchange=()=>{if(!state.previewInteractionId||state.previewInteractionId==='__base__')return;state.previewStates[state.previewInteractionId]=stateSelect.value;refreshLayers();state.scene?.setPreview(state.previewStates,state.previewLighting);};
   lightingSelect.onchange=()=>{state.previewLighting=lightingSelect.value;state.scene?.setPreview(state.previewStates,state.previewLighting);};
   state.scene?.setPreview(state.previewStates,state.previewLighting);
 }
@@ -140,7 +140,7 @@ function startCanvas(){
   if(!page.scene.asset)return;
   root.querySelector('#empty-scene').classList.add('hidden');
   state.game=new Phaser.Game({type:Phaser.AUTO,parent:'editor-canvas',backgroundColor:'#27231f',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH,width:page.scene.width,height:page.scene.height},render:{antialias:true},scene:[]});
-  state.game.scene.add('EditorScene',new EditorScene({draft:state.draft,onSelect:selectTarget,onChange:()=>{snapshot();refreshTargets();},onSelectLayer:(id)=>{state.selectedLayerId=id;if(id)state.selectedId=null;refreshLayers();refreshTargets();},onLayerChange:(phase)=>{if(phase==='before')snapshot();else{refreshLayers();refreshTargets();}},getTool:()=>state.tool,getSelectedId:()=>state.selectedId,getSelectedLayerId:()=>state.selectedLayerId,getPreviewStates:()=>state.previewStates,getPreviewLighting:()=>state.previewLighting,getPreviewInteractionId:()=>state.previewInteractionId}),true);
+  state.game.scene.add('EditorScene',new EditorScene({draft:state.draft,onSelect:selectTarget,onChange:()=>{snapshot();refreshTargets();},onSelectLayer:(id)=>{state.selectedLayerId=id;if(id)state.selectedId=null;refreshLayers();refreshTargets();},onLayerChange:(phase)=>{if(phase==='before')snapshot();else{refreshLayers();refreshTargets();}},getTool:()=>state.tool,getSelectedId:()=>state.selectedId,getSelectedLayerId:()=>state.selectedLayerId,getPreviewStates:()=>state.previewStates,getPreviewLighting:()=>state.previewLighting,getPreviewInteractionId:()=>state.previewInteractionId==='__base__'?null:state.previewInteractionId}),true);
   state.scene=state.game.scene.getScene('EditorScene');
   state.scene.setPreview(state.previewStates,state.previewLighting);
 }
@@ -238,7 +238,7 @@ function refreshLayers(){
   list.querySelectorAll('[data-layer]').forEach(b=>b.addEventListener('click',()=>{state.selectedLayerId=layers[Number(b.dataset.layer)].id;refreshLayers();}));
   const selected=layers.find(layer=>layer.id===state.selectedLayerId);
   if(!selected){list.insertAdjacentHTML('beforeend','<p class="admin-hint">Select a layer to edit its position and scale.</p>');return;}
-  const interactionId=state.previewInteractionId;
+  const interactionId=state.previewInteractionId&&state.previewInteractionId!=='__base__'?state.previewInteractionId:null;
   const activeState=interactionId?state.previewStates[interactionId]:null;
   const stateOverride=interactionId&&activeState?(selected.stateOverrides?.[interactionId]?.[activeState]??{}):{};
   const transform={...selected,...stateOverride};
