@@ -129,8 +129,8 @@ function refreshPreviewControls(){
     stateSelect.innerHTML=states.map(item=>'<option value="'+escapeHtml(item.id)+'">'+escapeHtml(item.id)+'</option>').join('');stateSelect.value=state.previewStates[state.previewInteractionId];
   }
   lightingSelect.value=state.previewLighting;
-  objectSelect.onchange=()=>{state.previewInteractionId=objectSelect.value;refreshPreviewControls();state.scene?.setPreview(state.previewStates,state.previewLighting);};
-  stateSelect.onchange=()=>{state.previewStates[state.previewInteractionId]=stateSelect.value;state.scene?.setPreview(state.previewStates,state.previewLighting);};
+  objectSelect.onchange=()=>{state.previewInteractionId=objectSelect.value;refreshPreviewControls();refreshLayers();state.scene?.setPreview(state.previewStates,state.previewLighting);};
+  stateSelect.onchange=()=>{state.previewStates[state.previewInteractionId]=stateSelect.value;refreshLayers();state.scene?.setPreview(state.previewStates,state.previewLighting);};
   lightingSelect.onchange=()=>{state.previewLighting=lightingSelect.value;state.scene?.setPreview(state.previewStates,state.previewLighting);};
   state.scene?.setPreview(state.previewStates,state.previewLighting);
 }
