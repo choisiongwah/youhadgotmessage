@@ -85,6 +85,8 @@ export function validateEditorDraft(config) {
         if (!['container','toggle','inspect','password'].includes(interaction.kind)) errors.push('Unsupported interaction type for '+target.name+'.');
         if (!interaction.id) errors.push('Interactive objects need a stable interaction ID.');
         if (['container','toggle'].includes(interaction.kind) && (!Array.isArray(interaction.states) || interaction.states.length !== 2)) errors.push('Toggle and container interactions need exactly two states.');
+        if (interaction.transition && (!Number.isFinite(interaction.transition.duration) || interaction.transition.duration < 0)) errors.push('Interaction transition duration must be a non-negative number.');
+        if (interaction.transition?.ease !== undefined && typeof interaction.transition.ease !== 'string') errors.push('Interaction transition easing must be a string.');
         if (interaction.kind==='inspect' && (!interaction.modal?.title || !interaction.modal?.body)) errors.push('Inspect interactions need a modal heading and message.');
         if (interaction.kind==='password' && !interaction.password?.expected) errors.push('Password interactions need an expected passcode.');
       }
