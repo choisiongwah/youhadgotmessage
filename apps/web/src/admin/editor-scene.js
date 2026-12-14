@@ -74,14 +74,14 @@ export class EditorScene extends Phaser.Scene {
     const selectedObject=selectedLayer&&this.layerObjects.get(selectedLayer.id);
     if(selectedLayer&&selectedObject){
       const handle=resizeHandleFromBounds(selectedObject.getBounds(),point);
-      if(handle){this.drag={kind:'layer',mode:'resize',handle,start:point,current:point,layerId:selectedLayer.id,original:{x:selectedLayer.x??0,y:selectedLayer.y??0,scaleX:selectedLayer.scaleX??1,scaleY:selectedLayer.scaleY??1,bounds:plainBounds(selectedObject.getBounds())}};return;}
+      if(handle){this.drag={kind:'layer',mode:'resize',handle,start:point,current:point,layerId:selectedLayer.id,original:{x:selectedObject.x,y:selectedObject.y,scaleX:selectedObject.scaleX,scaleY:selectedObject.scaleY,bounds:plainBounds(selectedObject.getBounds())}};return;}
       if(selectedObject.getBounds().contains(point.x,point.y)){this.drag={kind:'layer',mode:'move',start:point,current:point,layerId:selectedLayer.id,original:{x:selectedLayer.x??0,y:selectedLayer.y??0}};return;}
     }
     const layer=[...layers].reverse().find(l=>l.visible!==false&&this.layerObjects.get(l.id)?.getBounds().contains(point.x,point.y));
     if(layer){
       const linked=this.draft.pages[0].targets.find(t=>t.layerId===layer.id);
       if(linked){this.onSelect(linked.id);if(hit(linked.hitArea,point))this.drag={kind:'target',mode:'move',start:point,current:point,targetId:linked.id,original:structuredClone(linked.hitArea)};return;}
-      this.onSelectLayer(layer.id);this.drag={kind:'layer',mode:'move',start:point,current:point,layerId:layer.id,original:{x:layer.x??0,y:layer.y??0}};
+      this.onSelectLayer(layer.id);this.drag={kind:'layer',mode:'move',start:point,current:point,layerId:layer.id,original:{x:this.layerObjects.get(layer.id).x,y:this.layerObjects.get(layer.id).y}};
       return;
     }
     this.onSelect(null);this.onSelectLayer(null);
