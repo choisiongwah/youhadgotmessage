@@ -67,6 +67,13 @@ test('every required demo target has a supported hit area', () => {
   for (const item of required) assert.ok(['rectangle', 'ellipse', 'polygon'].includes(item.hitArea?.type), item.id);
 });
 
+test('day/night hotspot covers the visible sun control in the scene artwork', () => {
+  const control = target('day-night');
+  assert.deepEqual(control.hitArea, { type: 'rectangle', x: 830, y: 75, width: 90, height: 90 });
+  assert.equal(contains(control.hitArea, { x: 875, y: 120 }), true, 'sun centre must activate day/night');
+  assert.equal(contains(control.hitArea, { x: 135, y: 142 }), false, 'old misplaced hotspot must not activate it');
+});
+
 test('day/night control toggles between day and night states', () => {
   const control = target('day-night').interaction;
   const states = createInteractionState([control]);
