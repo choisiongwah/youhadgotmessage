@@ -311,7 +311,7 @@ export const demoGame = { id: 'demo-hidden-room', title: 'The Cosy Room', page: 
       "name": "Brass key",
       "required": true,
       "visibleWhen": { "type": "state_is", "objectId": "cupboard", "value": "open" },
-      "hitArea": { "type": "rectangle", "x": 695, "y": 525, "width": 105, "height": 60
+      "hitArea": { "type": "rectangle", "x": 725, "y": 536, "width": 72, "height": 38
       }
     },
     {
