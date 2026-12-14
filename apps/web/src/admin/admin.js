@@ -4,7 +4,7 @@ import { adminRequest } from './admin-api.js';
 import { EditorScene } from './editor-scene.js';
 
 const root = document.querySelector('#app');
-const state = { draft: null, games: [], gameId: 'starter-game', pageIndex: 0, selectedId: null, selectedLayerId: null, tool: 'select', history: [], future: [], game: null, scene: null, dirty: false, assets: [], assetFolder: 'props' };
+const state = { draft: null, games: [], gameId: 'starter-game', pageIndex: 0, selectedId: null, selectedLayerId: null, tool: 'select', history: [], future: [], game: null, scene: null, dirty: false, assets: [], assetFolder: 'props', previewInteractionId: null, previewStates: {}, previewLighting: 'day' };
 const currentPage = () => state.draft.pages[state.pageIndex];
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -23,7 +23,7 @@ async function bootEditor(gameId = state.gameId) {
   state.gameId=gameId;
   state.draft=await adminRequest('/api/admin/draft?gameId='+encodeURIComponent(gameId));
   state.assets=(await adminRequest('/api/admin/assets')).assets;
-  state.pageIndex=0; state.selectedId=null; state.selectedLayerId=null;
+  state.pageIndex=0; state.selectedId=null; state.selectedLayerId=null; state.previewInteractionId=null; state.previewStates={}; state.previewLighting='day';
   state.history=[]; state.future=[]; state.dirty=false;
   renderEditor();
   startCanvas();
@@ -43,7 +43,7 @@ function renderEditor() {
           <div id="target-properties" class="target-properties"></div>
           <div class="admin-divider"></div><p class="admin-kicker">COMPLETION MESSAGE</p><label>Heading<input id="completion-heading" value="${escapeHtml(currentPage().completion.heading)}"></label><label>Message<textarea id="completion-message" rows="2">${escapeHtml(currentPage().completion.message)}</textarea></label>
         </aside>
-        <main class="admin-canvas-area"><div class="canvas-toolbar"><span>SCENE EDITOR</span><span id="canvas-dimensions"></span><button id="preview" class="admin-quiet">Preview page ↗</button></div><div class="editor-stage"><div id="editor-canvas"></div><div id="empty-scene" class="empty-scene ${currentPage().scene.asset?'hidden':''}">Upload a background illustration to start editing.</div></div><div class="canvas-foot"><span>Single-image scene · coordinate-based hit areas</span><span>Changes are saved to draft only</span></div></main>
+        <main class="admin-canvas-area"><div class="canvas-toolbar"><span>SCENE EDITOR</span><span id="canvas-dimensions"></span><label class="preview-control">Preview object<select id="preview-interaction"></select></label><label class="preview-control">State<select id="preview-state"></select></label><label class="preview-control">Lighting<select id="preview-lighting"><option value="day">Day</option><option value="night">Night (dim)</option></select></label><button id="preview" class="admin-quiet">Preview page ↗</button></div><div class="editor-stage"><div id="editor-canvas"></div><div id="empty-scene" class="empty-scene ${currentPage().scene.asset?'hidden':''}">Upload a background illustration to start editing.</div></div><div class="canvas-foot"><span>Single-image scene · coordinate-based hit areas</span><span>Changes are saved to draft only</span></div></main>
       </div>
     </div>`;
   root.querySelector('#game-switcher').value=state.gameId;
@@ -115,6 +115,25 @@ function syncLinkedTarget(layer){
 }
 
 function setTool(tool){state.tool=tool;root.querySelectorAll('[data-tool]').forEach((b)=>b.classList.toggle('active',b.dataset.tool===tool));}
+function refreshPreviewControls(){
+  const objectSelect=root.querySelector('#preview-interaction'),stateSelect=root.querySelector('#preview-state'),lightingSelect=root.querySelector('#preview-lighting');
+  if(!objectSelect||!stateSelect||!lightingSelect)return;
+  const options=currentPage().targets.filter(t=>t.interaction?.states?.length===2);
+  if(!options.length){objectSelect.innerHTML='<option value="">No stateful objects</option>';stateSelect.innerHTML='<option value="">—</option>';objectSelect.disabled=true;stateSelect.disabled=true;}
+  else{
+    objectSelect.disabled=false;stateSelect.disabled=false;
+    if(!options.some(t=>t.interaction.id===state.previewInteractionId))state.previewInteractionId=(currentPage().targets.find(t=>t.id===state.selectedId&&t.interaction?.states?.length===2)?.interaction.id??options[0].interaction.id);
+    objectSelect.innerHTML=options.map(t=>'<option value="'+escapeHtml(t.interaction.id)+'">'+escapeHtml(t.name)+'</option>').join('');objectSelect.value=state.previewInteractionId;
+    const target=options.find(t=>t.interaction.id===state.previewInteractionId),states=target.interaction.states;
+    state.previewStates[state.previewInteractionId]??=target.interaction.initialState??states[0].id;
+    stateSelect.innerHTML=states.map(item=>'<option value="'+escapeHtml(item.id)+'">'+escapeHtml(item.id)+'</option>').join('');stateSelect.value=state.previewStates[state.previewInteractionId];
+  }
+  lightingSelect.value=state.previewLighting;
+  objectSelect.onchange=()=>{state.previewInteractionId=objectSelect.value;refreshPreviewControls();state.scene?.setPreview(state.previewStates,state.previewLighting);};
+  stateSelect.onchange=()=>{state.previewStates[state.previewInteractionId]=stateSelect.value;state.scene?.setPreview(state.previewStates,state.previewLighting);};
+  lightingSelect.onchange=()=>{state.previewLighting=lightingSelect.value;state.scene?.setPreview(state.previewStates,state.previewLighting);};
+  state.scene?.setPreview(state.previewStates,state.previewLighting);
+}
 function startCanvas(){
   if(state.game)state.game.destroy(true);
   const page=currentPage();root.querySelector('#canvas-dimensions').textContent=page.scene.width+' × '+page.scene.height;
@@ -123,8 +142,10 @@ function startCanvas(){
   state.game=new Phaser.Game({type:Phaser.AUTO,parent:'editor-canvas',backgroundColor:'#27231f',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH,width:page.scene.width,height:page.scene.height},render:{antialias:true},scene:[]});
   state.game.scene.add('EditorScene',new EditorScene({draft:state.draft,onSelect:selectTarget,onChange:()=>{snapshot();refreshTargets();},onSelectLayer:(id)=>{state.selectedLayerId=id;if(id)state.selectedId=null;refreshLayers();refreshTargets();},onLayerChange:(phase)=>{if(phase==='before')snapshot();else{refreshLayers();refreshTargets();}},getTool:()=>state.tool,getSelectedId:()=>state.selectedId,getSelectedLayerId:()=>state.selectedLayerId}),true);
   state.scene=state.game.scene.getScene('EditorScene');
+  state.scene.setPreview(state.previewStates,state.previewLighting);
 }
 function refreshTargets(){
+  refreshPreviewControls();
   const list=root.querySelector('#target-items');if(!list)return;
   list.innerHTML=currentPage().targets.map(t=>`<button class="target-row ${t.id===state.selectedId?'selected':''}" data-id="${escapeHtml(t.id)}"><span class="target-number">⌖</span><span>${escapeHtml(t.name)}</span><span class="target-type">${t.interaction?.kind??t.hitArea.type}</span></button>`).join('')||'<p class="admin-empty">No hidden objects yet. Draw a hit area on the image.</p>';
   list.querySelectorAll('[data-id]').forEach(b=>b.addEventListener('click',()=>selectTarget(b.dataset.id,true)));
