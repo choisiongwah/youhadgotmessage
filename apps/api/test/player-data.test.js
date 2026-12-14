@@ -29,6 +29,20 @@ test('seed migration corrects the legacy day/night hotspot to the visible sun', 
   db.close();
 });
 
+test('seed migration aligns the brass-key hotspot with the visible key', () => {
+  const { db, repository } = setup();
+  const page = repository.getGame('demo-hidden-room').pages[0];
+  const key = page.targets.find((target) => target.id === 'brass-key');
+  assert.deepEqual(key.hitArea, { type: 'rectangle', x: 725, y: 536, width: 72, height: 38 });
+  key.hitArea = { type: 'rectangle', x: 680, y: 515, width: 140, height: 105 };
+  db.prepare('UPDATE game_pages SET page_json = ? WHERE id = ? AND game_id = ?')
+    .run(JSON.stringify(page), page.id, 'demo-hidden-room');
+  seedDemoGame(db);
+  const migrated = repository.getGame('demo-hidden-room').pages[0].targets.find((target) => target.id === 'brass-key');
+  assert.deepEqual(migrated.hitArea, { type: 'rectangle', x: 725, y: 536, width: 72, height: 38 });
+  db.close();
+});
+
 test('published demo game can be loaded and a player session resumes its page progress', () => {
   const { db, repository } = setup();
   const game = repository.getGame('demo-hidden-room');
