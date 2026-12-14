@@ -53,7 +53,7 @@ export class EditorScene extends Phaser.Scene {
     for(const layer of this.draft.pages[0].scene.layers??[]){const object=this.layerObjects.get(layer.id);if(!object)continue;let transform={};for(const [interactionId,stateId] of Object.entries(states))Object.assign(transform,layer.stateOverrides?.[interactionId]?.[stateId]??{});object.setPosition(transform.x??layer.x??0,transform.y??layer.y??0).setScale(transform.scaleX??layer.scaleX??1,transform.scaleY??layer.scaleY??1).setRotation(transform.rotation??layer.rotation??0).setVisible((transform.visible??layer.visible)!==false);}
     const open=states.cupboard==='open',drawerOpen=states.drawer==='open',safeOpen=states.safe==='unlocked';
     if(this.demoArtwork){this.demoArtwork.left.setAngle(open?-72:0);this.demoArtwork.right.setAngle(open?72:0);this.demoArtwork.key.setVisible(open);this.demoArtwork.drawer.setY(drawerOpen?835:780);this.demoArtwork.letter.setVisible(drawerOpen);this.demoArtwork.token.setVisible(safeOpen);}
-    this.previewOverlay?.setAlpha((this.previewLighting??this.getPreviewLighting())==='night'?.34:0);
+    this.previewOverlay?.setAlpha((this.previewLighting??this.getPreviewLighting())==='night'||states['day-night']==='night'?.34:0);
   }
   pointerDown(pointer){
     const point={x:pointer.worldX,y:pointer.worldY},tool=this.getTool();
@@ -107,7 +107,7 @@ export class EditorScene extends Phaser.Scene {
       if(target){this.onChange();if(drag.mode==='move')target.hitArea=moveArea(drag.original,dx,dy);else if(drag.mode==='vertex'){const points=[...drag.original.points];points[drag.vertex]={x:end.x,y:end.y};target.hitArea={...drag.original,points};}else target.hitArea=resizeAreaFromHandle(drag.original,drag.handle,end);}
     }else if(drag.kind==='layer'){
       const layer=this.draft.pages[0].scene.layers.find(l=>l.id===drag.layerId),object=this.layerObjects.get(drag.layerId);
-      if(layer&&object){this.onLayerChange('before',layer);if(drag.mode==='move'){layer.x=drag.original.x+dx;layer.y=drag.original.y+dy;}else{const sx=object.scaleX,sy=object.scaleY;layer.x=object.x;layer.y=object.y;layer.scaleX=sx;layer.scaleY=sy;}this.onLayerChange('after',layer);}
+      if(layer&&object){this.onLayerChange('before',layer);const interactionId=Object.keys(this.previewStates??{})[0]??null;const activeState=interactionId?this.previewStates[interactionId]:null;let target=layer;if(interactionId&&activeState){layer.stateOverrides??={};layer.stateOverrides[interactionId]??={};layer.stateOverrides[interactionId][activeState]??={};target=layer.stateOverrides[interactionId][activeState];}if(drag.mode==='move'){target.x=drag.original.x+dx;target.y=drag.original.y+dy;}else{const sx=object.scaleX,sy=object.scaleY;target.x=object.x;target.y=object.y;target.scaleX=sx;target.scaleY=sy;}this.onLayerChange('after',layer);}
     }else{
       const x=Math.min(drag.start.x,end.x),y=Math.min(drag.start.y,end.y),w=Math.abs(dx),h=Math.abs(dy);
       if(w>=8&&h>=8){const hitArea=drag.tool==='ellipse'?{type:'ellipse',x:(drag.start.x+end.x)/2,y:(drag.start.y+end.y)/2,radiusX:w/2,radiusY:h/2}:{type:'rectangle',x,y,width:w,height:h};this.onChange();const id='target-'+crypto.randomUUID();this.draft.pages[0].targets.push({id,name:'New object',required:true,hitArea});this.onSelect(id);}
