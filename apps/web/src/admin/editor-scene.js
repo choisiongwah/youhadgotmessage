@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
+import { createInteractionState, isObjectVisible } from '@yhm/shared';
 
 export class EditorScene extends Phaser.Scene {
-  constructor({ draft, onSelect, onChange, onSelectLayer=()=>{}, onLayerChange=()=>{}, getTool, getSelectedId, getSelectedLayerId=()=>null }) {
+  constructor({ draft, onSelect, onChange, onSelectLayer=()=>{}, onLayerChange=()=>{}, getTool, getSelectedId, getSelectedLayerId=()=>null, getPreviewStates=()=>({}), getPreviewLighting=()=> 'day' }) {
     super('EditorScene');
-    Object.assign(this,{draft,onSelect,onChange,onSelectLayer,onLayerChange,getTool,getSelectedId,getSelectedLayerId});
+    Object.assign(this,{draft,onSelect,onChange,onSelectLayer,onLayerChange,getTool,getSelectedId,getSelectedLayerId,getPreviewStates,getPreviewLighting});
     this.layerObjects=new Map();this.drag=null;this.graphics=null;this.vertices=[];
+    this.interactionStates=createInteractionState((draft.pages[0].targets??[]).filter(t=>t.interaction).map(t=>t.interaction));
   }
   preload(){
     const scene=this.draft.pages[0].scene;
@@ -22,11 +24,36 @@ export class EditorScene extends Phaser.Scene {
       if(layer.animation){const key='editor-layer-animation-'+i;if(!this.anims.exists(key))this.anims.create({key,frames:this.anims.generateFrameNumbers('editor-layer-'+i),frameRate:layer.animation.frameRate??8,repeat:layer.animation.repeat??-1});object.play(key);}
       this.layerObjects.set(layer.id,object);
     });
+    this.createDemoArtwork();
+    this.previewOverlay=this.add.rectangle(scene.width/2,scene.height/2,scene.width,scene.height,0x101827,1).setOrigin(.5).setDepth(99999);
+    this.applyPreview();
     this.input.on('pointerdown',p=>this.pointerDown(p));
     this.input.on('pointermove',p=>this.pointerMove(p));
     this.input.on('pointerup',p=>this.pointerUp(p));
     this.input.on('pointerupoutside',p=>this.pointerUp(p));
     this.renderAreas();
+  }
+  createDemoArtwork(){
+    if(this.draft.id!=='demo-hidden-room')return;
+    const left=this.add.container(600,475).setDepth(42),lg=this.add.graphics();
+    lg.fillStyle(0x986b4d,1);lg.fillRoundedRect(0,0,125,175,12);lg.lineStyle(9,0x704b36,1);lg.strokeRoundedRect(0,0,125,175,12);lg.lineStyle(5,0xd0aa79,.8);lg.strokeRect(13,14,99,145);lg.fillStyle(0xe2c18a,1);lg.fillCircle(104,88,7);left.add(lg);
+    const right=this.add.container(850,475).setDepth(42),rg=this.add.graphics();
+    rg.fillStyle(0x986b4d,1);rg.fillRoundedRect(-125,0,125,175,12);rg.lineStyle(9,0x704b36,1);rg.strokeRoundedRect(-125,0,125,175,12);rg.lineStyle(5,0xd0aa79,.8);rg.strokeRect(-112,14,99,145);rg.fillStyle(0xe2c18a,1);rg.fillCircle(-104,88,7);right.add(rg);
+    const key=this.add.container(725,555).setDepth(44),kg=this.add.graphics();kg.lineStyle(12,0xe5bd58,1);kg.strokeCircle(0,0,19);kg.lineBetween(18,0,72,0);kg.lineBetween(54,0,54,17);kg.lineBetween(68,0,68,13);key.add(kg);
+    const drawer=this.add.container(405,780).setDepth(46),dg=this.add.graphics();dg.fillStyle(0xa97856,1);dg.fillRect(0,0,150,48);dg.lineStyle(7,0x765139,1);dg.strokeRect(0,0,150,48);dg.fillStyle(0xe0c28b,1);dg.fillRoundedRect(65,17,20,9,4);drawer.add(dg);
+    const letter=this.add.container(470,835).setDepth(45),ng=this.add.graphics();ng.fillStyle(0xf4e5c6,1);ng.fillRect(0,0,105,75);ng.lineStyle(4,0xb79b70,1);ng.strokeRect(0,0,105,75);ng.lineStyle(3,0x8c7659,1);ng.lineBetween(14,20,90,20);ng.lineBetween(14,34,85,34);ng.lineBetween(14,48,70,48);letter.add(ng);
+    const token=this.add.container(770,900).setDepth(48),tg=this.add.graphics();tg.fillStyle(0xf0ca69,1);tg.fillPoints([{x:0,y:-28},{x:9,y:-9},{x:29,y:0},{x:9,y:9},{x:0,y:29},{x:-9,y:9},{x:-29,y:0},{x:-9,y:-9}],true);tg.lineStyle(5,0x9e773a,1);tg.strokeCircle(0,0,23);token.add(tg);
+    this.demoArtwork={left,right,key,drawer,letter,token};
+  }
+  setPreview(states,lighting){this.previewStates=states??{};this.previewLighting=lighting??'day';this.applyPreview();this.renderAreas();}
+  applyPreview(){
+    const states={...this.interactionStates,...this.getPreviewStates(),...(this.previewStates??{})};
+    for(const target of this.draft.pages[0].targets??[])if(target.interaction&&states[target.interaction.id]===undefined)states[target.interaction.id]=target.interaction.initialState??target.interaction.states?.[0]?.id;
+    this.previewStateSnapshot=states;
+    for(const layer of this.draft.pages[0].scene.layers??[]){const object=this.layerObjects.get(layer.id);if(!object)continue;let transform={};for(const [interactionId,stateId] of Object.entries(states))Object.assign(transform,layer.stateOverrides?.[interactionId]?.[stateId]??{});object.setPosition(transform.x??layer.x??0,transform.y??layer.y??0).setScale(transform.scaleX??layer.scaleX??1,transform.scaleY??layer.scaleY??1).setRotation(transform.rotation??layer.rotation??0).setVisible((transform.visible??layer.visible)!==false);}
+    const open=states.cupboard==='open',drawerOpen=states.drawer==='open',safeOpen=states.safe==='unlocked';
+    if(this.demoArtwork){this.demoArtwork.left.setAngle(open?-72:0);this.demoArtwork.right.setAngle(open?72:0);this.demoArtwork.key.setVisible(open);this.demoArtwork.drawer.setY(drawerOpen?835:780);this.demoArtwork.letter.setVisible(drawerOpen);this.demoArtwork.token.setVisible(safeOpen);}
+    this.previewOverlay?.setAlpha((this.previewLighting??this.getPreviewLighting())==='night'?.34:0);
   }
   pointerDown(pointer){
     const point={x:pointer.worldX,y:pointer.worldY},tool=this.getTool();
@@ -105,8 +132,9 @@ export class EditorScene extends Phaser.Scene {
     if(selectedLayer){const obj=this.layerObjects.get(selectedLayer.id);if(obj&&selectedLayer.visible!==false){const b=obj.getBounds();drawSelectionBox(g,b,0x72b7ff);}}
     for(const target of this.draft.pages[0].targets){
       const selected=target.id===this.getSelectedId();
-      g.lineStyle(selected?5:1.5,selected?0xffd166:0x38b99a,selected?1:.38);
-      g.fillStyle(selected?0xffb44a:0x40c8a4,selected?.2:.035);drawArea(g,target.hitArea);
+      const visible=isObjectVisible(target,{states:this.previewStateSnapshot??this.interactionStates,foundObjectIds:[]});
+      g.lineStyle(selected?5:1.5,selected?0xffd166:0x38b99a,selected?1:visible?.38:.12);
+      g.fillStyle(selected?0xffb44a:0x40c8a4,selected?.2:visible?.035:.012);drawArea(g,target.hitArea);
       if(selected){
         const b=areaBounds(target.hitArea);drawSelectionBox(g,b,0xffd166);
         if(target.hitArea.type==='polygon')for(const p of target.hitArea.points)drawHandle(g,p.x,p.y,0xfff0b3);
