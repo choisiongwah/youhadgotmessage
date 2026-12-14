@@ -2,9 +2,9 @@ import Phaser from 'phaser';
 import { createInteractionState, isObjectVisible } from '@yhm/shared';
 
 export class EditorScene extends Phaser.Scene {
-  constructor({ draft, onSelect, onChange, onSelectLayer=()=>{}, onLayerChange=()=>{}, getTool, getSelectedId, getSelectedLayerId=()=>null, getPreviewStates=()=>({}), getPreviewLighting=()=> 'day' }) {
+  constructor({ draft, onSelect, onChange, onSelectLayer=()=>{}, onLayerChange=()=>{}, getTool, getSelectedId, getSelectedLayerId=()=>null, getPreviewStates=()=>({}), getPreviewLighting=()=> 'day', getPreviewInteractionId=()=>null }) {
     super('EditorScene');
-    Object.assign(this,{draft,onSelect,onChange,onSelectLayer,onLayerChange,getTool,getSelectedId,getSelectedLayerId,getPreviewStates,getPreviewLighting});
+    Object.assign(this,{draft,onSelect,onChange,onSelectLayer,onLayerChange,getTool,getSelectedId,getSelectedLayerId,getPreviewStates,getPreviewLighting,getPreviewInteractionId});
     this.layerObjects=new Map();this.drag=null;this.graphics=null;this.vertices=[];
     this.interactionStates=createInteractionState((draft.pages[0].targets??[]).filter(t=>t.interaction).map(t=>t.interaction));
   }
@@ -107,7 +107,7 @@ export class EditorScene extends Phaser.Scene {
       if(target){this.onChange();if(drag.mode==='move')target.hitArea=moveArea(drag.original,dx,dy);else if(drag.mode==='vertex'){const points=[...drag.original.points];points[drag.vertex]={x:end.x,y:end.y};target.hitArea={...drag.original,points};}else target.hitArea=resizeAreaFromHandle(drag.original,drag.handle,end);}
     }else if(drag.kind==='layer'){
       const layer=this.draft.pages[0].scene.layers.find(l=>l.id===drag.layerId),object=this.layerObjects.get(drag.layerId);
-      if(layer&&object){this.onLayerChange('before',layer);const interactionId=Object.keys(this.previewStates??{})[0]??null;const activeState=interactionId?this.previewStates[interactionId]:null;let target=layer;if(interactionId&&activeState){layer.stateOverrides??={};layer.stateOverrides[interactionId]??={};layer.stateOverrides[interactionId][activeState]??={};target=layer.stateOverrides[interactionId][activeState];}if(drag.mode==='move'){target.x=drag.original.x+dx;target.y=drag.original.y+dy;}else{const sx=object.scaleX,sy=object.scaleY;target.x=object.x;target.y=object.y;target.scaleX=sx;target.scaleY=sy;}this.onLayerChange('after',layer);}
+      if(layer&&object){this.onLayerChange('before',layer);const interactionId=this.getPreviewInteractionId();const activeState=interactionId?this.previewStates[interactionId]:null;let target=layer;if(interactionId&&activeState){layer.stateOverrides??={};layer.stateOverrides[interactionId]??={};layer.stateOverrides[interactionId][activeState]??={};target=layer.stateOverrides[interactionId][activeState];}if(drag.mode==='move'){target.x=drag.original.x+dx;target.y=drag.original.y+dy;}else{const sx=object.scaleX,sy=object.scaleY;target.x=object.x;target.y=object.y;target.scaleX=sx;target.scaleY=sy;}this.onLayerChange('after',layer);}
     }else{
       const x=Math.min(drag.start.x,end.x),y=Math.min(drag.start.y,end.y),w=Math.abs(dx),h=Math.abs(dy);
       if(w>=8&&h>=8){const hitArea=drag.tool==='ellipse'?{type:'ellipse',x:(drag.start.x+end.x)/2,y:(drag.start.y+end.y)/2,radiusX:w/2,radiusY:h/2}:{type:'rectangle',x,y,width:w,height:h};this.onChange();const id='target-'+crypto.randomUUID();this.draft.pages[0].targets.push({id,name:'New object',required:true,hitArea});this.onSelect(id);}
