@@ -45,15 +45,16 @@ export class EditorScene extends Phaser.Scene {
     const token=this.add.container(770,900).setDepth(48),tg=this.add.graphics();tg.fillStyle(0xf0ca69,1);tg.fillPoints([{x:0,y:-28},{x:9,y:-9},{x:29,y:0},{x:9,y:9},{x:0,y:29},{x:-9,y:9},{x:-29,y:0},{x:-9,y:-9}],true);tg.lineStyle(5,0x9e773a,1);tg.strokeCircle(0,0,23);token.add(tg);
     this.demoArtwork={left,right,key,drawer,letter,token};
   }
-  setPreview(states,lighting){this.previewStates=states??{};this.previewLighting=lighting??'day';this.applyPreview();this.renderAreas();}
-  applyPreview(){
+  setPreview(states,lighting){this.previewStates=states??{};this.previewLighting=lighting??'day';this.applyPreview(true);this.renderAreas();}
+  applyPreview(animate=false){
     const states={...this.interactionStates,...this.getPreviewStates(),...(this.previewStates??{})};
     for(const target of this.draft.pages[0].targets??[])if(target.interaction&&states[target.interaction.id]===undefined)states[target.interaction.id]=target.interaction.initialState??target.interaction.states?.[0]?.id;
+    const stateChanged=Object.entries(states).some(([id,value])=>this.previewStateSnapshot?.[id]!==value);
     this.previewStateSnapshot=states;
-    for(const layer of this.draft.pages[0].scene.layers??[]){const object=this.layerObjects.get(layer.id);if(!object)continue;let transform={};for(const [interactionId,stateId] of Object.entries(states))Object.assign(transform,layer.stateOverrides?.[interactionId]?.[stateId]??{});object.setPosition(transform.x??layer.x??0,transform.y??layer.y??0).setScale(transform.scaleX??layer.scaleX??1,transform.scaleY??layer.scaleY??1).setRotation(transform.rotation??layer.rotation??0).setVisible((transform.visible??layer.visible)!==false);}
+    for(const layer of this.draft.pages[0].scene.layers??[]){const object=this.layerObjects.get(layer.id);if(!object)continue;let transform={};for(const [interactionId,stateId] of Object.entries(states))Object.assign(transform,layer.stateOverrides?.[interactionId]?.[stateId]??{});const x=transform.x??layer.x??0,y=transform.y??layer.y??0,sx=transform.scaleX??layer.scaleX??1,sy=transform.scaleY??layer.scaleY??1,rotation=transform.rotation??layer.rotation??0;if(animate&&stateChanged){this.tweens.killTweensOf(object);this.tweens.add({targets:object,x,y,scaleX:sx,scaleY:sy,angle:rotation*180/Math.PI,duration:transform.duration??layer.duration??420,ease:transform.ease??'Cubic.easeInOut'});}else object.setPosition(x,y).setScale(sx,sy).setRotation(rotation);object.setVisible((transform.visible??layer.visible)!==false);}
     const open=states.cupboard==='open',drawerOpen=states.drawer==='open',safeOpen=states.safe==='unlocked';
-    if(this.demoArtwork){this.demoArtwork.left.setAngle(open?-72:0);this.demoArtwork.right.setAngle(open?72:0);this.demoArtwork.key.setVisible(open);this.demoArtwork.drawer.setY(drawerOpen?835:780);this.demoArtwork.letter.setVisible(drawerOpen);this.demoArtwork.token.setVisible(safeOpen);}
-    this.previewOverlay?.setAlpha((this.previewLighting??this.getPreviewLighting())==='night'||states['day-night']==='night'?.34:0);
+    if(this.demoArtwork){const leftAngle=open?-72:0,rightAngle=open?72:0,drawerY=drawerOpen?835:780;if(animate&&stateChanged){for(const object of [this.demoArtwork.left,this.demoArtwork.right,this.demoArtwork.drawer])this.tweens.killTweensOf(object);this.tweens.add({targets:this.demoArtwork.left,angle:leftAngle,duration:420,ease:'Cubic.easeInOut'});this.tweens.add({targets:this.demoArtwork.right,angle:rightAngle,duration:420,ease:'Cubic.easeInOut'});this.tweens.add({targets:this.demoArtwork.drawer,y:drawerY,duration:300,ease:'Cubic.easeOut'});}else{this.demoArtwork.left.setAngle(leftAngle);this.demoArtwork.right.setAngle(rightAngle);this.demoArtwork.drawer.setY(drawerY);}this.demoArtwork.key.setVisible(open);this.demoArtwork.letter.setVisible(drawerOpen);this.demoArtwork.token.setVisible(safeOpen);}
+    const night=(this.previewLighting??this.getPreviewLighting())==='night'||states['day-night']==='night';if(animate&&stateChanged&&this.previewOverlay)this.tweens.add({targets:this.previewOverlay,alpha:night?.34:0,duration:220});else this.previewOverlay?.setAlpha(night?.34:0);
   }
   pointerDown(pointer){
     const point={x:pointer.worldX,y:pointer.worldY},tool=this.getTool();
