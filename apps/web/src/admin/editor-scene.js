@@ -75,7 +75,7 @@ export class EditorScene extends Phaser.Scene {
     if(selectedLayer&&selectedObject){
       const handle=resizeHandleFromBounds(selectedObject.getBounds(),point);
       if(handle){this.drag={kind:'layer',mode:'resize',handle,start:point,current:point,layerId:selectedLayer.id,original:{x:selectedObject.x,y:selectedObject.y,scaleX:selectedObject.scaleX,scaleY:selectedObject.scaleY,bounds:plainBounds(selectedObject.getBounds())}};return;}
-      if(selectedObject.getBounds().contains(point.x,point.y)){this.drag={kind:'layer',mode:'move',start:point,current:point,layerId:selectedLayer.id,original:{x:selectedLayer.x??0,y:selectedLayer.y??0}};return;}
+      if(selectedObject.getBounds().contains(point.x,point.y)){this.drag={kind:'layer',mode:'move',start:point,current:point,layerId:selectedLayer.id,original:{x:selectedObject.x,y:selectedObject.y}};return;}
     }
     const layer=[...layers].reverse().find(l=>l.visible!==false&&this.layerObjects.get(l.id)?.getBounds().contains(point.x,point.y));
     if(layer){
