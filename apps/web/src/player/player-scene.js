@@ -133,16 +133,17 @@ export class PlayerScene extends Phaser.Scene {
     const cupboardOpen=this.interactionStates.cupboard==='open';
     const drawerOpen=this.interactionStates.drawer==='open';
     const safeOpen=this.interactionStates.safe==='unlocked';
+    const cupboardTransition=this.page.targets.find(target=>target.id==='cupboard')?.interaction?.transition??{duration:420,ease:'Cubic.easeInOut'};
     const applyAngle=(object,angle)=>{
       if(!object)return;
-      if(animate)this.tweens.add({targets:object,angle,duration:420,ease:'Cubic.easeInOut'});
+      if(animate){this.tweens.killTweensOf(object);this.tweens.add({targets:object,angle,duration:cupboardTransition.duration??420,ease:cupboardTransition.ease??'Cubic.easeInOut'});}
       else object.setAngle(angle);
     };
     applyAngle(this.cupboardLeft,cupboardOpen?-72:0);
     applyAngle(this.cupboardRight,cupboardOpen?72:0);
     this.brassKey?.setVisible(cupboardOpen && !this.foundIds.has('brass-key'));
     if(this.drawerVisual){
-      if(animate)this.tweens.add({targets:this.drawerVisual,y:drawerOpen?835:780,duration:300,ease:'Cubic.easeOut'});
+      if(animate){const transition=this.page.targets.find(target=>target.id==='drawer')?.interaction?.transition??{duration:300,ease:'Cubic.easeOut'};this.tweens.killTweensOf(this.drawerVisual);this.tweens.add({targets:this.drawerVisual,y:drawerOpen?835:780,duration:transition.duration??300,ease:transition.ease??'Cubic.easeOut'});}
       else this.drawerVisual.setY(drawerOpen?835:780);
     }
     this.letterVisual?.setVisible(drawerOpen);
