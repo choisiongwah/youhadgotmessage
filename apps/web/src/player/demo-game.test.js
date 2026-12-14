@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { demoGame } from './demo-game.js';
-import { applyDayNightOverlay } from './player-scene.js';
+import { applyDayNightOverlay } from './day-night-overlay.js';
 import { createInteractionState, applyInteraction, isObjectVisible } from '@yhm/shared';
 
 const page = demoGame.page;
