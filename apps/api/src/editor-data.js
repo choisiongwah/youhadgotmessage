@@ -67,6 +67,14 @@ export function validateEditorDraft(config) {
       if (!layer.id || !layer.asset) errors.push('Each scene layer needs an ID and asset.');
       if (!Number.isFinite(layer.x ?? 0) || !Number.isFinite(layer.y ?? 0) || !Number.isFinite(layer.depth ?? 0)) errors.push('Scene layer position and depth must be numeric.');
       if (layer.animation && (!(layer.animation.frameWidth > 0) || !(layer.animation.frameHeight > 0) || !(layer.animation.frameRate > 0))) errors.push('Spritesheet layers need positive frame width, height and frame rate.');
+      for (const [interactionId, states] of Object.entries(layer.stateOverrides ?? {})) {
+        if (!interactionId || !states || typeof states !== 'object' || Array.isArray(states)) errors.push('Layer state overrides must be grouped by interaction and state.');
+        for (const [stateId, transform] of Object.entries(states ?? {})) {
+          if (!stateId || !transform || typeof transform !== 'object' || Array.isArray(transform)) errors.push('Layer state overrides need a state and transform object.');
+          for (const key of ['x','y','scaleX','scaleY','rotation','duration']) if (transform[key] !== undefined && !Number.isFinite(transform[key])) errors.push('Layer state transform '+key+' must be numeric.');
+          if (transform.visible !== undefined && typeof transform.visible !== 'boolean') errors.push('Layer state visibility must be boolean.');
+        }
+      }
     }
     const targetIds = new Set();
     for (const target of page.targets ?? []) {
