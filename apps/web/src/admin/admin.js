@@ -168,7 +168,7 @@ function refreshTargets(){
     target.interaction=def;def.kind=type;def.id=target.id;
     if(type==='inspect'){def.action={type:'inspect'};def.modal??={title:target.name,body:'Add the clue or message shown to the player.'};fields.innerHTML=`<label>Modal heading<input id="interaction-title" value="${escapeHtml(def.modal.title)}"></label><label>Clue / message<textarea id="interaction-body" rows="3">${escapeHtml(def.modal.body)}</textarea></label>`;}
     else if(type==='password'){def.action={type:'password'};def.password??={expected:'1234',successState:'unlocked',failureMessage:'Incorrect code.'};fields.innerHTML=`<label>Passcode<input id="interaction-code" value="${escapeHtml(def.password.expected)}"></label><label>Wrong code message<input id="interaction-failure" value="${escapeHtml(def.password.failureMessage)}"></label>`;}
-    else {def.action={type:'toggle_state'};def.states=type==='toggle'?[{id:'off'},{id:'on'}]:[{id:'closed'},{id:'open'}];def.initialState??=def.states[0].id;fields.innerHTML=`<label>Initial state<select id="interaction-initial"><option value="${def.states[0].id}">${def.states[0].id}</option><option value="${def.states[1].id}">${def.states[1].id}</option></select></label>`;fields.querySelector('#interaction-initial').value=def.initialState;}
+    else {def.action={type:'toggle_state'};def.states=type==='toggle'?[{id:'off'},{id:'on'}]:[{id:'closed'},{id:'open'}];def.initialState??=def.states[0].id;def.transition??={duration:420,ease:'Cubic.easeInOut'};fields.innerHTML=`<label>Initial state<select id="interaction-initial"><option value="${def.states[0].id}">${def.states[0].id}</option><option value="${def.states[1].id}">${def.states[1].id}</option></select></label><label>Transition duration (ms)<input id="interaction-duration" type="number" min="0" step="50" value="${def.transition.duration??420}"></label><label>Transition easing<select id="interaction-ease"><option value="Cubic.easeInOut">Smooth in / out</option><option value="Cubic.easeOut">Ease out</option><option value="Linear">Linear</option></select></label>`;fields.querySelector('#interaction-initial').value=def.initialState;fields.querySelector('#interaction-ease').value=def.transition.ease??'Cubic.easeInOut';}
     fields.querySelectorAll('input,textarea,select').forEach(el=>el.addEventListener('change',()=>{
       snapshot();
       if(el.id==='interaction-title')def.modal.title=el.value;
@@ -176,6 +176,8 @@ function refreshTargets(){
       if(el.id==='interaction-code')def.password.expected=el.value;
       if(el.id==='interaction-failure')def.password.failureMessage=el.value;
       if(el.id==='interaction-initial')def.initialState=el.value;
+      if(el.id==='interaction-duration')def.transition.duration=Number(el.value);
+      if(el.id==='interaction-ease')def.transition.ease=el.value;
     }));
   };
   panel.querySelector('#interaction-kind').addEventListener('change',()=>{snapshot();const type=panel.querySelector('#interaction-kind').value;target.interaction=type?{id:target.id,kind:type}:null;renderFields();refreshTargets();});
