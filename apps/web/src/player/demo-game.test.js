@@ -74,6 +74,13 @@ test('day/night hotspot covers the visible sun control in the scene artwork', ()
   assert.equal(contains(control.hitArea, { x: 135, y: 142 }), false, 'old misplaced hotspot must not activate it');
 });
 
+test('brass key hotspot closely matches the visible key artwork', () => {
+  const area=target('brass-key').hitArea;
+  assert.deepEqual(area,{type:'rectangle',x:725,y:536,width:72,height:38});
+  assert.equal(contains(area,{x:760,y:555}),true,'key shaft centre must be tappable');
+  assert.equal(contains(area,{x:700,y:555}),false,'empty cupboard area must not collect the key');
+});
+
 test('day/night control toggles between day and night states', () => {
   const control = target('day-night').interaction;
   const states = createInteractionState([control]);
