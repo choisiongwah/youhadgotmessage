@@ -22,8 +22,9 @@ export class PlayerScene extends Phaser.Scene {
     if(this.textures.exists('page-scene'))this.add.image(0,0,'page-scene').setOrigin(0).setDisplaySize(width,height).setDepth(0);
     if (layers.length) layers.forEach((layer,i) => {
       if (!layer.asset || !this.textures.exists('layer-'+i)) return;
-      const image = layer.animation ? this.add.sprite(layer.x ?? 0,layer.y ?? 0,'layer-'+i,0).setOrigin(0).setDepth(layer.depth ?? i) : this.add.image(layer.x ?? 0, layer.y ?? 0, 'layer-'+i).setOrigin(0).setDepth(layer.depth ?? i);
-      image.setScale(layer.scaleX ?? 1, layer.scaleY ?? 1).setRotation(layer.rotation ?? 0).setVisible(layer.visible !== false);
+      const transform=this.resolveLayerTransform(layer);
+      const image = layer.animation ? this.add.sprite(transform.x ?? 0,transform.y ?? 0,'layer-'+i,0).setOrigin(0).setDepth(layer.depth ?? i) : this.add.image(transform.x ?? 0, transform.y ?? 0, 'layer-'+i).setOrigin(0).setDepth(layer.depth ?? i);
+      image.setScale(transform.scaleX ?? 1, transform.scaleY ?? 1).setRotation(transform.rotation ?? 0).setVisible(transform.visible !== false);
       if(layer.animation){const key='scene-layer-animation-'+i;if(!this.anims.exists(key))this.anims.create({key,frames:this.anims.generateFrameNumbers('layer-'+i),frameRate:layer.animation.frameRate??8,repeat:layer.animation.repeat??-1});image.play(key);}
       this.objects.set(layer.id, image);
     });
@@ -42,6 +43,10 @@ export class PlayerScene extends Phaser.Scene {
     this.input.on('pointerupoutside',p=>this.handlePointerUp(p));
     this.debugHitGraphics=this.add.graphics().setDepth(120).setVisible(false);
     this.refreshVisibility(); this.onReady?.(this);
+  }
+  resolveLayerTransform(layer){let transform={};for(const [interactionId,stateId] of Object.entries(this.interactionStates))Object.assign(transform,layer.stateOverrides?.[interactionId]?.[stateId]??{});return {...layer,...transform};}
+  applyLayerStateOverrides(animate=false){
+    for(const layer of this.page.scene.layers??[]){const object=this.objects.get(layer.id);if(!object)continue;const transform=this.resolveLayerTransform(layer);if(animate){this.tweens.add({targets:object,x:transform.x??0,y:transform.y??0,scaleX:transform.scaleX??1,scaleY:transform.scaleY??1,angle:(transform.rotation??0)*180/Math.PI,duration:transform.duration??420,ease:transform.ease??'Cubic.easeInOut'});}else object.setPosition(transform.x??0,transform.y??0).setScale(transform.scaleX??1,transform.scaleY??1).setRotation(transform.rotation??0);}
   }
   getActivePointers(){return this.input.manager.pointers.filter(p=>p.isDown);}
   handlePointerDown(p){const active=this.getActivePointers();if(active.length>=2){this.drag=null;this.pinchDistance=distance(active[0],active[1]);this.pinchZoom=this.cameras.main.zoom;return;}this.drag={id:p.id,x:p.x,y:p.y,moved:false};}
@@ -64,6 +69,7 @@ export class PlayerScene extends Phaser.Scene {
     if(!result.ok){this.onInteraction?.({type:'blocked',target,message:def.blockedMessage??'You cannot use this yet.'},this);return;}
     if(result.state!==undefined)this.interactionStates[def.id]=result.state;
     if(target.id==='day-night')applyDayNightOverlay(this.interactionOverlay,result.state,Math.max(120,110,48,...(this.page.scene.layers??[]).map(layer=>layer.depth??0))+1);
+    this.applyLayerStateOverrides(true);
     this.updateInteractiveArtwork(true);
     if(result.modal){this.onInteraction?.({type:'inspect',target,modal:result.modal},this);}
     else if(result.password){this.onInteraction?.({type:'password',target,password:result.password},this);}
@@ -75,6 +81,7 @@ export class PlayerScene extends Phaser.Scene {
     if(!config)return false;
     if(String(value)!==String(config.expected)){this.onInteraction?.({type:'password-error',target,message:config.failureMessage??'Incorrect code.'},this);return false;}
     this.interactionStates[target.interaction.id]=config.successState??'unlocked';
+    this.applyLayerStateOverrides(true);
     this.refreshVisibility();this.updateInteractiveArtwork(true);this.onInteraction?.({type:'password-success',target},this);return true;
   }
   createInteractiveArtwork(){
@@ -150,7 +157,8 @@ export class PlayerScene extends Phaser.Scene {
       if(target.layerId){
         const layer=this.page.scene.layers?.find(item=>item.id===target.layerId);
         const layerVisual=this.objects.get(target.layerId);
-        if(layerVisual)layerVisual.setVisible(visible&&layer?.visible!==false&&!this.foundIds.has(target.id));
+        const transform=layer?this.resolveLayerTransform(layer):{};
+        if(layerVisual)layerVisual.setVisible(visible&&transform.visible!==false&&!this.foundIds.has(target.id));
       }
     }
     if(this.debugHitGraphics?.visible)this.drawDebugHitAreas();
