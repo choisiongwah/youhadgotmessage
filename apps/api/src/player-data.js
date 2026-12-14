@@ -281,10 +281,10 @@ const demoPage = {
       "required": false,
       "hitArea": {
         "type": "rectangle",
-        "x": 60,
-        "y": 95,
-        "width": 150,
-        "height": 95
+        "x": 830,
+        "y": 75,
+        "width": 90,
+        "height": 90
       },
       "interaction": {
         "id": "day-night",
@@ -367,12 +367,17 @@ export function seedDemoGame(db) {
       }
       const umbrella = saved.targets.find(item => item.id === 'umbrella');
       const key = saved.targets.find(item => item.id === 'brass-key');
+      const dayNight = saved.targets.find(item => item.id === 'day-night');
       let changed = false;
       if (umbrella?.hitArea?.type === 'polygon' && JSON.stringify(umbrella.hitArea.points) === JSON.stringify([{x:706,y:365},{x:780,y:365},{x:808,y:500},{x:681,y:500}])) {
         umbrella.hitArea = demoPage.targets.find(item => item.id === 'umbrella').hitArea; changed = true;
       }
       if (key?.hitArea?.type === 'rectangle' && key.hitArea.x === 695 && key.hitArea.y === 525 && key.hitArea.width === 105 && key.hitArea.height === 60) {
         key.hitArea = demoPage.targets.find(item => item.id === 'brass-key').hitArea; changed = true;
+      }
+      // Migrate the original misplaced hotspot to the visible sun in the room artwork.
+      if (dayNight?.hitArea?.type === 'rectangle' && dayNight.hitArea.x === 60 && dayNight.hitArea.y === 95 && dayNight.hitArea.width === 150 && dayNight.hitArea.height === 95) {
+        dayNight.hitArea = demoPage.targets.find(item => item.id === 'day-night').hitArea; changed = true;
       }
       if (changed) db.prepare('UPDATE game_pages SET page_json = ? WHERE id = ? AND game_id = ?').run(JSON.stringify(saved), demoPage.id, 'demo-hidden-room');
     }
