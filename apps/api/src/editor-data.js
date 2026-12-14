@@ -70,7 +70,7 @@ export function validateEditorDraft(config) {
       for (const [interactionId, states] of Object.entries(layer.stateOverrides ?? {})) {
         if (!interactionId || !states || typeof states !== 'object' || Array.isArray(states)) errors.push('Layer state overrides must be grouped by interaction and state.');
         for (const [stateId, transform] of Object.entries(states ?? {})) {
-          if (!stateId || !transform || typeof transform !== 'object' || Array.isArray(transform)) errors.push('Layer state overrides need a state and transform object.');
+          if (!stateId || !transform || typeof transform !== 'object' || Array.isArray(transform)) { errors.push('Layer state overrides need a state and transform object.'); continue; }
           for (const key of ['x','y','scaleX','scaleY','rotation','duration']) if (transform[key] !== undefined && !Number.isFinite(transform[key])) errors.push('Layer state transform '+key+' must be numeric.');
           if (transform.visible !== undefined && typeof transform.visible !== 'boolean') errors.push('Layer state visibility must be boolean.');
         }
