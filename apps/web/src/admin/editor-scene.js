@@ -2,9 +2,9 @@ import Phaser from 'phaser';
 import { createInteractionState, isObjectVisible } from '@yhm/shared';
 
 export class EditorScene extends Phaser.Scene {
-  constructor({ draft, onSelect, onChange, onSelectLayer=()=>{}, onLayerChange=()=>{}, getTool, getSelectedId, getSelectedLayerId=()=>null, getPreviewStates=()=>({}), getPreviewLighting=()=> 'day', getPreviewInteractionId=()=>null }) {
+  constructor({ draft, onSelect, onChange, onSelectLayer=()=>{}, onLayerChange=()=>{}, onZoomChange=()=>{}, getTool, getSelectedId, getSelectedLayerId=()=>null, getPreviewStates=()=>({}), getPreviewLighting=()=> 'day', getPreviewInteractionId=()=>null }) {
     super('EditorScene');
-    Object.assign(this,{draft,onSelect,onChange,onSelectLayer,onLayerChange,getTool,getSelectedId,getSelectedLayerId,getPreviewStates,getPreviewLighting,getPreviewInteractionId});
+    Object.assign(this,{draft,onSelect,onChange,onSelectLayer,onLayerChange,onZoomChange,getTool,getSelectedId,getSelectedLayerId,getPreviewStates,getPreviewLighting,getPreviewInteractionId});
     this.layerObjects=new Map();this.drag=null;this.graphics=null;this.vertices=[];
     this.interactionStates=createInteractionState((draft.pages[0].targets??[]).filter(t=>t.interaction).map(t=>t.interaction));
   }
@@ -31,6 +31,8 @@ export class EditorScene extends Phaser.Scene {
     this.input.on('pointermove',p=>this.pointerMove(p));
     this.input.on('pointerup',p=>this.pointerUp(p));
     this.input.on('pointerupoutside',p=>this.pointerUp(p));
+    this.input.on('wheel',(pointer,over,deltaX,deltaY)=>this.zoomAtPointer(pointer,deltaY));
+    this.onZoomChange(this.cameras.main.zoom);
     this.renderAreas();
   }
   createDemoArtwork(){
@@ -46,6 +48,21 @@ export class EditorScene extends Phaser.Scene {
     this.demoArtwork={left,right,key,drawer,letter,token};
   }
   setPreview(states,lighting){this.previewStates=states??{};this.previewLighting=lighting??'day';this.applyPreview(true);this.renderAreas();}
+  zoomBy(factor){
+    if(!this.cameras?.main)return;
+    const camera=this.cameras.main,center=camera.getWorldPoint(camera.x+camera.width/2,camera.y+camera.height/2);
+    camera.setZoom(Phaser.Math.Clamp(camera.zoom*factor,.5,4));
+    camera.setScroll(center.x-camera.width/(2*camera.zoom),center.y-camera.height/(2*camera.zoom));
+    this.onZoomChange(camera.zoom);
+  }
+  zoomAtPointer(pointer,deltaY){
+    if(!this.cameras?.main)return;
+    const camera=this.cameras.main,world=camera.getWorldPoint(pointer.x,pointer.y);
+    camera.setZoom(Phaser.Math.Clamp(camera.zoom*(deltaY<0?1.12:1/1.12),.5,4));
+    camera.setScroll(world.x-(pointer.x-camera.x)/camera.zoom,world.y-(pointer.y-camera.y)/camera.zoom);
+    this.onZoomChange(camera.zoom);
+  }
+  resetCamera(){if(!this.cameras?.main)return;this.cameras.main.setZoom(1).setScroll(0,0);this.onZoomChange(1);}
   applyPreview(animate=false){
     const states={...this.interactionStates,...this.getPreviewStates(),...(this.previewStates??{})};
     for(const target of this.draft.pages[0].targets??[])if(target.interaction&&states[target.interaction.id]===undefined)states[target.interaction.id]=target.interaction.initialState??target.interaction.states?.[0]?.id;
@@ -60,6 +77,16 @@ export class EditorScene extends Phaser.Scene {
     const point={x:pointer.worldX,y:pointer.worldY},tool=this.getTool();
     if(tool==='polygon'){this.vertices.push(point);this.renderAreas();return;}
     if(tool!=='select'){this.drag={start:point,current:point,tool};return;}
+    const layers=this.draft.pages[0].scene.layers??[];
+    const selectedLayer=layers.find(l=>l.id===this.getSelectedLayerId());
+    const selectedObject=selectedLayer&&this.layerObjects.get(selectedLayer.id);
+    if(selectedLayer&&selectedObject){
+      const handle=resizeHandleFromBounds(selectedObject.getBounds(),point);
+      if(handle){this.drag={kind:'layer',mode:'resize',handle,start:point,current:point,layerId:selectedLayer.id,original:{x:selectedObject.x,y:selectedObject.y,scaleX:selectedObject.scaleX,scaleY:selectedObject.scaleY,bounds:plainBounds(selectedObject.getBounds())}};return;}
+      if(selectedObject.getBounds().contains(point.x,point.y)){this.drag={kind:'layer',mode:'move',start:point,current:point,layerId:selectedLayer.id,original:{x:selectedObject.x,y:selectedObject.y}};return;}
+    }
+    const layer=[...layers].reverse().find(l=>l.visible!==false&&this.layerObjects.get(l.id)?.getBounds().contains(point.x,point.y));
+    if(layer){this.onSelectLayer(layer.id);this.drag={kind:'layer',mode:'move',start:point,current:point,layerId:layer.id,original:{x:this.layerObjects.get(layer.id).x,y:this.layerObjects.get(layer.id).y}};return;}
     const selected=this.draft.pages[0].targets.find(t=>t.id===this.getSelectedId());
     if(selected){
       const vertex=selected.hitArea.type==='polygon'?nearVertex(selected.hitArea,point):null;
@@ -70,27 +97,17 @@ export class EditorScene extends Phaser.Scene {
     }
     const target=this.draft.pages[0].targets.filter(t=>hit(t.hitArea,point)).sort((a,b)=>distanceToAreaCenter(a.hitArea,point)-distanceToAreaCenter(b.hitArea,point))[0];
     if(target){this.onSelect(target.id);this.drag={kind:'target',mode:'move',start:point,current:point,targetId:target.id,original:structuredClone(target.hitArea)};return;}
-    const layers=this.draft.pages[0].scene.layers??[];
-    const selectedLayer=layers.find(l=>l.id===this.getSelectedLayerId());
-    const selectedObject=selectedLayer&&this.layerObjects.get(selectedLayer.id);
-    if(selectedLayer&&selectedObject){
-      const handle=resizeHandleFromBounds(selectedObject.getBounds(),point);
-      if(handle){this.drag={kind:'layer',mode:'resize',handle,start:point,current:point,layerId:selectedLayer.id,original:{x:selectedObject.x,y:selectedObject.y,scaleX:selectedObject.scaleX,scaleY:selectedObject.scaleY,bounds:plainBounds(selectedObject.getBounds())}};return;}
-      if(selectedObject.getBounds().contains(point.x,point.y)){this.drag={kind:'layer',mode:'move',start:point,current:point,layerId:selectedLayer.id,original:{x:selectedObject.x,y:selectedObject.y}};return;}
-    }
-    const layer=[...layers].reverse().find(l=>l.visible!==false&&this.layerObjects.get(l.id)?.getBounds().contains(point.x,point.y));
-    if(layer){
-      const linked=this.draft.pages[0].targets.find(t=>t.layerId===layer.id);
-      if(linked){this.onSelect(linked.id);if(hit(linked.hitArea,point))this.drag={kind:'target',mode:'move',start:point,current:point,targetId:linked.id,original:structuredClone(linked.hitArea)};return;}
-      this.onSelectLayer(layer.id);this.drag={kind:'layer',mode:'move',start:point,current:point,layerId:layer.id,original:{x:this.layerObjects.get(layer.id).x,y:this.layerObjects.get(layer.id).y}};
-      return;
-    }
     this.onSelect(null);this.onSelectLayer(null);
+    this.drag={kind:'pan',start:point,current:point,screenX:pointer.x,screenY:pointer.y,scrollX:this.cameras.main.scrollX,scrollY:this.cameras.main.scrollY};
   }
   pointerMove(pointer){
     if(!this.drag)return;
     this.drag.current={x:pointer.worldX,y:pointer.worldY};
     const dx=this.drag.current.x-this.drag.start.x,dy=this.drag.current.y-this.drag.start.y;
+    if(this.drag.kind==='pan'){
+      const camera=this.cameras.main;camera.setScroll(this.drag.scrollX-(pointer.x-this.drag.screenX)/camera.zoom,this.drag.scrollY-(pointer.y-this.drag.screenY)/camera.zoom);
+      this.renderAreas();return;
+    }
     if(this.drag.kind==='layer'){
       const layer=this.draft.pages[0].scene.layers.find(l=>l.id===this.drag.layerId),object=this.layerObjects.get(this.drag.layerId);
       if(!layer||!object)return;
@@ -109,6 +126,8 @@ export class EditorScene extends Phaser.Scene {
     }else if(drag.kind==='layer'){
       const layer=this.draft.pages[0].scene.layers.find(l=>l.id===drag.layerId),object=this.layerObjects.get(drag.layerId);
       if(layer&&object){this.onLayerChange('before',layer);const interactionId=this.getPreviewInteractionId();const activeState=interactionId?this.previewStates[interactionId]:null;let target=layer;if(interactionId&&activeState){layer.stateOverrides??={};layer.stateOverrides[interactionId]??={};layer.stateOverrides[interactionId][activeState]??={};target=layer.stateOverrides[interactionId][activeState];}if(drag.mode==='move'){target.x=drag.original.x+dx;target.y=drag.original.y+dy;}else{const sx=object.scaleX,sy=object.scaleY;target.x=object.x;target.y=object.y;target.scaleX=sx;target.scaleY=sy;}this.onLayerChange('after',layer);}
+    }else if(drag.kind==='pan'){
+      this.renderAreas();return;
     }else{
       const x=Math.min(drag.start.x,end.x),y=Math.min(drag.start.y,end.y),w=Math.abs(dx),h=Math.abs(dy);
       if(w>=8&&h>=8){const hitArea=drag.tool==='ellipse'?{type:'ellipse',x:(drag.start.x+end.x)/2,y:(drag.start.y+end.y)/2,radiusX:w/2,radiusY:h/2}:{type:'rectangle',x,y,width:w,height:h};this.onChange();const id='target-'+crypto.randomUUID();this.draft.pages[0].targets.push({id,name:'New object',required:true,hitArea});this.onSelect(id);}
@@ -134,10 +153,10 @@ export class EditorScene extends Phaser.Scene {
     for(const target of this.draft.pages[0].targets){
       const selected=target.id===this.getSelectedId();
       const visible=isObjectVisible(target,{states:this.previewStateSnapshot??this.interactionStates,foundObjectIds:[]});
-      g.lineStyle(selected?5:1.5,selected?0xffd166:0x38b99a,selected?1:visible?.38:.12);
+      g.lineStyle(selected?1:0.75,selected?0xffd166:0x38b99a,selected?1:visible?.38:.12);
       g.fillStyle(selected?0xffb44a:0x40c8a4,selected?.2:visible?.035:.012);drawArea(g,target.hitArea);
       if(selected){
-        const b=areaBounds(target.hitArea);drawSelectionBox(g,b,0xffd166);
+        const b=areaBounds(target.hitArea);for(const p of Object.values(handles(b)))drawHandle(g,p.x,p.y,0xffd166);
         if(target.hitArea.type==='polygon')for(const p of target.hitArea.points)drawHandle(g,p.x,p.y,0xfff0b3);
       }
     }
@@ -161,8 +180,8 @@ function resizeHandle(a,p){return resizeHandleFromBounds(areaBounds(a),p);}
 function resizeHandleFromBounds(b,p){for(const [name,v] of Object.entries(handles(b)))if(Math.hypot(v.x-p.x,v.y-p.y)<=15)return name;return null;}
 function resizeAreaFromHandle(a,name,p){const b=areaBounds(a),h=handles(b),v=h[name];let left=b.left,right=b.right,top=b.top,bottom=b.bottom;if(name.includes('w'))left=p.x;if(name.includes('e'))right=p.x;if(name.includes('n'))top=p.y;if(name.includes('s'))bottom=p.y;const width=Math.max(8,right-left),height=Math.max(8,bottom-top),sx=width/Math.max(1,b.right-b.left),sy=height/Math.max(1,b.bottom-b.top);const nx=name.includes('w')?b.right-width:b.left,ny=name.includes('n')?b.bottom-height:b.top;if(a.type==='polygon')return{...a,points:a.points.map(q=>({x:nx+(q.x-b.left)*sx,y:ny+(q.y-b.top)*sy}))};if(a.type==='ellipse')return{...a,x:(nx+nx+width)/2,y:(ny+ny+height)/2,radiusX:width/2,radiusY:height/2};return{...a,x:nx,y:ny,width,height};}
 function drawArea(g,a){if(a.type==='rectangle'){g.fillRect(a.x,a.y,a.width,a.height);g.strokeRect(a.x,a.y,a.width,a.height);}else if(a.type==='ellipse'){g.fillEllipse(a.x,a.y,a.radiusX*2,a.radiusY*2);g.strokeEllipse(a.x,a.y,a.radiusX*2,a.radiusY*2);}else if(a.type==='polygon'&&a.points.length){g.beginPath();g.moveTo(a.points[0].x,a.points[0].y);for(const p of a.points.slice(1))g.lineTo(p.x,p.y);g.closePath();g.fillPath();g.strokePath();}}
-function drawHandle(g,x,y,color){g.fillStyle(0xffffff,1);g.fillCircle(x,y,9);g.lineStyle(3,color,1);g.strokeCircle(x,y,9);}
-function drawSelectionBox(g,b,color){g.lineStyle(2,color,.95);g.strokeRect(b.left,b.top,b.right-b.left,b.bottom-b.top);for(const p of Object.values(handles(b)))drawHandle(g,p.x,p.y,color);}
+function drawHandle(g,x,y,color){g.fillStyle(color,1);g.fillCircle(x,y,1.5);}
+function drawSelectionBox(g,b,color){g.lineStyle(.75,color,.95);g.strokeRect(b.left,b.top,b.right-b.left,b.bottom-b.top);for(const p of Object.values(handles(b)))drawHandle(g,p.x,p.y,color);}
 function plainBounds(b){return{left:b.left,top:b.top,right:b.right,bottom:b.bottom};}
 function resizeLayerObject(obj,original,handle,p){
   const b=original.bounds;let left=b.left,right=b.right,top=b.top,bottom=b.bottom;

@@ -34,19 +34,32 @@ function renderEditor() {
       <header class="admin-top"><a class="admin-logo" href="/">YHM <span>STUDIO</span></a><label class="game-switch-label">Editing<select id="game-switcher">${state.games.map(game=>'<option value="'+escapeHtml(game.id)+'">'+escapeHtml(game.title)+' · '+escapeHtml(game.kind)+'</option>').join('')}</select></label><div class="admin-top-actions"><span id="save-state">All changes saved</span><button id="undo" class="admin-quiet">↶ Undo</button><button id="redo" class="admin-quiet">↷ Redo</button><button id="save" class="admin-primary small">Save draft</button><button id="logout" class="admin-quiet">Sign out</button></div></header>
       <div class="admin-workspace">
         <aside class="admin-sidebar">
+          <nav class="sidebar-tabs" aria-label="Editor sidebar"><button type="button" class="sidebar-tab active" data-sidebar-tab="settings">Game settings</button><button type="button" class="sidebar-tab" data-sidebar-tab="assets">Asset library</button></nav>
+          <div class="sidebar-pane" data-sidebar-pane="settings">
           <p class="admin-kicker">GAME SETTINGS</p><label>Game title<input id="game-title" value="${escapeHtml(state.draft.title)}"></label>
           <div class="admin-divider"></div><p class="admin-kicker">PAGE</p><label>Page title<input id="page-title" value="${escapeHtml(currentPage().title)}"></label>
-          <div class="admin-divider"></div><p class="admin-kicker">ASSET LIBRARY · ${escapeHtml(currentPage().title)}</p><label>Upload destination<select id="asset-folder"><option value="props">Props</option><option value="hidden-objects">Hidden objects</option><option value="animations">Animations / spritesheets</option><option value="shared">Shared across pages</option></select></label><div id="asset-library" class="asset-library"></div>
-          <div class="admin-divider"></div><p class="admin-kicker">BACKGROUND IMAGE</p><label class="upload-zone" for="background-file"><span>＋</span><strong>Upload illustration</strong><small>PNG, JPG or WebP · max 6 MB</small></label><input id="background-file" type="file" accept="image/png,image/jpeg,image/webp" hidden><label class="upload-zone" for="layer-file"><span>＋</span><strong>Add transparent layer</strong><small>PNG or WebP · max 12 MB</small></label><input id="layer-file" type="file" accept="image/png,image/webp" hidden><div id="layer-list" class="target-items"></div><label class="upload-zone" for="audio-file"><span>♫</span><strong>Upload sound</strong><small>MP3, OGG or WAV · max 12 MB</small></label><input id="audio-file" type="file" accept="audio/mpeg,audio/ogg,audio/wav" hidden><div id="audio-list" class="target-items"></div><label class="upload-zone" for="font-file"><span>Aa</span><strong>Upload font</strong><small>WOFF2 · max 12 MB</small></label><input id="font-file" type="file" accept="font/woff2,.woff2" hidden><div id="font-list" class="target-items"></div>
-          <div class="admin-divider"></div><p class="admin-kicker">HIT AREA TOOLS</p><div class="tool-grid"><button data-tool="select" class="tool active">↖ Select / Move</button><button data-tool="rectangle" class="tool">□ Rectangle</button><button data-tool="ellipse" class="tool">◯ Ellipse</button><button data-tool="polygon" class="tool">◇ Polygon</button></div><button id="finish-polygon" class="admin-quiet full">Finish polygon</button><p class="admin-hint">Select a shape to show its hit area. Drag inside to move; drag edge or corner handles to resize; drag polygon vertices to reshape. Props can also be moved and resized directly.</p>
-          <div class="admin-divider"></div><div class="section-row"><p class="admin-kicker">HIDDEN OBJECTS</p><button id="add-target" class="add-button">＋ Add</button></div><div id="target-items" class="target-items"></div>
-          <div id="target-properties" class="target-properties"></div>
+          <div class="admin-divider"></div><p class="admin-kicker">BACKGROUND IMAGE</p><label class="upload-zone" for="background-file"><span>＋</span><strong>${currentPage().scene.asset?'Replace illustration':'Upload illustration'}</strong><small>PNG, JPG or WebP · max 6 MB</small></label><input id="background-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
           <div class="admin-divider"></div><p class="admin-kicker">COMPLETION MESSAGE</p><label>Heading<input id="completion-heading" value="${escapeHtml(currentPage().completion.heading)}"></label><label>Message<textarea id="completion-message" rows="2">${escapeHtml(currentPage().completion.message)}</textarea></label>
+          </div>
+          <div class="sidebar-pane hidden" data-sidebar-pane="assets">
+          <p class="admin-kicker">ASSET LIBRARY · ${escapeHtml(currentPage().title)}</p><label>Upload as<select id="asset-folder"><option value="props">Prop</option><option value="hidden-objects">Hidden object</option><option value="animations">Animation / spritesheet</option><option value="shared">Shared across pages</option></select></label><p class="admin-hint">This sets the library category. Use Place to add an image to the scene.</p><div id="asset-library" class="asset-library"></div>
+          <div class="admin-divider"></div><label class="upload-zone" for="layer-file"><span>＋</span><strong>Upload image to library</strong><small>PNG or WebP · max 12 MB</small></label><input id="layer-file" type="file" accept="image/png,image/webp" hidden><label class="upload-zone" for="audio-file"><span>♫</span><strong>Upload sound</strong><small>MP3, OGG or WAV · max 12 MB</small></label><input id="audio-file" type="file" accept="audio/mpeg,audio/ogg,audio/wav" hidden><div id="audio-list" class="target-items"></div><label class="upload-zone" for="font-file"><span>Aa</span><strong>Upload font</strong><small>WOFF2 · max 12 MB</small></label><input id="font-file" type="file" accept="font/woff2,.woff2" hidden><div id="font-list" class="target-items"></div>
+          </div>
         </aside>
-        <main class="admin-canvas-area"><div class="canvas-toolbar"><span>SCENE EDITOR</span><span id="canvas-dimensions"></span><label class="preview-control">Preview object<select id="preview-interaction"></select></label><label class="preview-control">State<select id="preview-state"></select></label><label class="preview-control">Lighting<select id="preview-lighting"><option value="day">Day</option><option value="night">Night (dim)</option></select></label><button id="preview" class="admin-quiet">Preview page ↗</button></div><div class="editor-stage"><div id="editor-canvas"></div><div id="empty-scene" class="empty-scene ${currentPage().scene.asset?'hidden':''}">Upload a background illustration to start editing.</div></div><div class="canvas-foot"><span>Single-image scene · coordinate-based hit areas</span><span>Changes are saved to draft only</span></div></main>
+        <main class="admin-canvas-area"><div class="canvas-toolbar"><span>SCENE EDITOR</span><span id="canvas-dimensions"></span><div class="canvas-zoom"><button id="zoom-out" class="admin-quiet" title="Zoom out" aria-label="Zoom out">−</button><span id="zoom-level">100%</span><button id="zoom-in" class="admin-quiet" title="Zoom in" aria-label="Zoom in">+</button><button id="zoom-reset" class="admin-quiet">Fit scene</button></div><label class="preview-control">Preview object<select id="preview-interaction"></select></label><label class="preview-control">State<select id="preview-state"></select></label><label class="preview-control">Lighting<select id="preview-lighting"><option value="day">Day</option><option value="night">Night (dim)</option></select></label><button id="preview" class="admin-quiet">Preview page</button></div><div class="editor-stage"><div id="editor-canvas"></div><div id="empty-scene" class="empty-scene ${currentPage().scene.asset?'hidden':''}">Upload a background illustration to start editing.</div></div><div class="canvas-foot"><span>Drag empty scene space to pan · use − / + to zoom</span><span>Changes are saved to draft only</span></div></main>
+        <aside class="admin-tools-panel">
+          <div class="right-panel-upper">
+            <nav class="right-panel-tabs" aria-label="Object lists"><button type="button" class="right-panel-tab active" data-right-tab="scene">Scene objects</button><button type="button" class="right-panel-tab" data-right-tab="hidden">Hidden objects</button></nav>
+            <div id="scene-object-list" class="right-panel-list"><div id="layer-list" class="target-items"></div></div>
+            <div id="hidden-object-list" class="right-panel-list hidden"><div class="section-row"><p class="admin-kicker">HIDDEN OBJECTS</p><button id="add-target" class="add-button">+ Add</button></div><p class="admin-hint">Select an object to edit its hit area and behaviour. Drag the outline to move it or its handles to resize.</p><div id="target-items" class="target-items"></div></div>
+          </div>
+          <div class="right-panel-properties"><div id="layer-properties" class="target-properties"></div><div id="target-properties" class="target-properties"></div><p id="no-selection-properties" class="admin-hint">Select a scene object or hidden object to edit its properties.</p></div>
+        </aside>
       </div>
     </div>`;
   root.querySelector('#game-switcher').value=state.gameId;
+  root.querySelectorAll('[data-sidebar-tab]').forEach(button=>button.addEventListener('click',()=>{root.querySelectorAll('[data-sidebar-tab]').forEach(tab=>tab.classList.toggle('active',tab===button));root.querySelectorAll('[data-sidebar-pane]').forEach(pane=>pane.classList.toggle('hidden',pane.dataset.sidebarPane!==button.dataset.sidebarTab));}));
+  root.querySelectorAll('[data-right-tab]').forEach(button=>button.addEventListener('click',()=>setRightPanelTab(button.dataset.rightTab)));
   root.querySelector('#game-switcher').addEventListener('change',async event=>{
     if(state.dirty && !confirm('Discard unsaved changes and switch games?')){event.target.value=state.gameId;return;}
     try{await bootEditor(event.target.value);}catch(error){alert(error.message);event.target.value=state.gameId;}
@@ -56,8 +69,6 @@ function renderEditor() {
   bindText('#page-title',(v)=>currentPage().title=v);
   bindText('#completion-heading',(v)=>currentPage().completion.heading=v);
   bindText('#completion-message',(v)=>currentPage().completion.message=v);
-  root.querySelectorAll('[data-tool]').forEach((button)=>button.addEventListener('click',()=>setTool(button.dataset.tool)));
-  root.querySelector('#finish-polygon').addEventListener('click',()=>{if(state.scene?.finishPolygon())refreshTargets();});
   root.querySelector('#add-target').addEventListener('click',()=>{snapshot();const id='target-'+crypto.randomUUID();currentPage().targets.push({id,name:'New object',required:true,hitArea:{type:'rectangle',x:Math.max(0,currentPage().scene.width/2-50),y:Math.max(0,currentPage().scene.height/2-50),width:100,height:100}});selectTarget(id);});
   root.querySelector('#asset-folder').value=state.assetFolder;
   root.querySelector('#asset-folder').addEventListener('change',e=>{state.assetFolder=e.target.value;refreshAssetLibrary();});
@@ -70,6 +81,9 @@ function renderEditor() {
   root.querySelector('#save').addEventListener('click',saveDraft);
   root.querySelector('#logout').addEventListener('click',async()=>{await adminRequest('/api/admin/logout',{method:'POST'});location.reload();});
   root.querySelector('#preview').addEventListener('click',previewPage);
+  root.querySelector('#zoom-in').addEventListener('click',()=>state.scene?.zoomBy(1.2));
+  root.querySelector('#zoom-out').addEventListener('click',()=>state.scene?.zoomBy(1/1.2));
+  root.querySelector('#zoom-reset').addEventListener('click',()=>state.scene?.resetCamera());
   refreshTargets(); refreshLayers(); refreshAudioAssets(); refreshFontAssets(); refreshAssetLibrary(); updateSaveState();
 }
 
@@ -114,7 +128,6 @@ function syncLinkedTarget(layer){
   target.hitArea={type:'rectangle',x:layer.x??0,y:layer.y??0,width:Math.max(12,(layer.width??96)*(layer.scaleX??1)),height:Math.max(12,(layer.height??96)*(layer.scaleY??1))};
 }
 
-function setTool(tool){state.tool=tool;root.querySelectorAll('[data-tool]').forEach((b)=>b.classList.toggle('active',b.dataset.tool===tool));}
 function refreshPreviewControls(){
   const objectSelect=root.querySelector('#preview-interaction'),stateSelect=root.querySelector('#preview-state'),lightingSelect=root.querySelector('#preview-lighting');
   if(!objectSelect||!stateSelect||!lightingSelect)return;
@@ -136,30 +149,35 @@ function refreshPreviewControls(){
 }
 function startCanvas(){
   if(state.game)state.game.destroy(true);
+  state.game=null;state.scene=null;
   const page=currentPage();root.querySelector('#canvas-dimensions').textContent=page.scene.width+' × '+page.scene.height;
   if(!page.scene.asset)return;
   root.querySelector('#empty-scene').classList.add('hidden');
   state.game=new Phaser.Game({type:Phaser.AUTO,parent:'editor-canvas',backgroundColor:'#27231f',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH,width:page.scene.width,height:page.scene.height},render:{antialias:true},scene:[]});
-  state.game.scene.add('EditorScene',new EditorScene({draft:state.draft,onSelect:selectTarget,onChange:()=>{snapshot();refreshTargets();},onSelectLayer:(id)=>{state.selectedLayerId=id;if(id)state.selectedId=null;refreshLayers();refreshTargets();},onLayerChange:(phase)=>{if(phase==='before')snapshot();else{refreshLayers();refreshTargets();}},getTool:()=>state.tool,getSelectedId:()=>state.selectedId,getSelectedLayerId:()=>state.selectedLayerId,getPreviewStates:()=>state.previewStates,getPreviewLighting:()=>state.previewLighting,getPreviewInteractionId:()=>state.previewInteractionId==='__base__'?null:state.previewInteractionId}),true);
-  state.scene=state.game.scene.getScene('EditorScene');
+  state.scene=new EditorScene({draft:state.draft,onSelect:selectTarget,onChange:()=>{snapshot();refreshTargets();},onSelectLayer:(id)=>{state.selectedLayerId=id;if(id){state.selectedId=null;setRightPanelTab('scene');}refreshLayers();refreshTargets();state.scene?.renderAreas();},onLayerChange:(phase)=>{if(phase==='before')snapshot();else{refreshLayers();refreshTargets();}},onZoomChange:zoom=>{const label=root.querySelector('#zoom-level');if(label)label.textContent=Math.round(zoom*100)+'%';},getTool:()=>state.tool,getSelectedId:()=>state.selectedId,getSelectedLayerId:()=>state.selectedLayerId,getPreviewStates:()=>state.previewStates,getPreviewLighting:()=>state.previewLighting,getPreviewInteractionId:()=>state.previewInteractionId==='__base__'?null:state.previewInteractionId});
+  state.game.scene.add('EditorScene',state.scene,true);
   state.scene.setPreview(state.previewStates,state.previewLighting);
 }
 function refreshTargets(){
   refreshPreviewControls();
   const list=root.querySelector('#target-items');if(!list)return;
-  list.innerHTML=currentPage().targets.map(t=>`<button class="target-row ${t.id===state.selectedId?'selected':''}" data-id="${escapeHtml(t.id)}"><span class="target-number">⌖</span><span>${escapeHtml(t.name)}</span><span class="target-type">${t.interaction?.kind??t.hitArea.type}</span></button>`).join('')||'<p class="admin-empty">No hidden objects yet. Draw a hit area on the image.</p>';
-  list.querySelectorAll('[data-id]').forEach(b=>b.addEventListener('click',()=>selectTarget(b.dataset.id,true)));
+  list.innerHTML=currentPage().targets.map(t=>`<button class="target-row ${t.id===state.selectedId?'selected':''}" data-id="${escapeHtml(t.id)}"><span class="target-number">⌖</span><span>${escapeHtml(t.name)}</span><span class="target-type">${t.interaction?.kind??t.hitArea.type}</span></button>`).join('')||'<p class="admin-empty">No hidden objects yet. Add one or create one from a scene object.</p>';
+  list.querySelectorAll('[data-id]').forEach(b=>b.addEventListener('click',()=>selectTarget(b.dataset.id)));
   const target=currentPage().targets.find(t=>t.id===state.selectedId),panel=root.querySelector('#target-properties');
-  if(!target){panel.innerHTML='';return;}
+  if(!target){panel.innerHTML='';updateNoSelectionProperties();return;}
+  root.querySelector('#no-selection-properties').classList.add('hidden');
   target.interaction ??= null;
   panel.innerHTML=`<div class="section-row"><p class="admin-kicker">SELECTED OBJECT</p><button id="delete-target" class="delete-button">Delete</button></div>
     <label>Object name<input id="target-name" value="${escapeHtml(target.name)}"></label>
     <label class="check-label"><input id="target-required" type="checkbox" ${target.required?'checked':''}> Required to complete page</label>
+    <label>Hit area shape<select id="target-shape"><option value="rectangle">Rectangle</option><option value="ellipse">Ellipse</option><option value="polygon">Polygon</option></select></label>
     <div class="admin-divider"></div><p class="admin-kicker">BEHAVIOUR</p>
     <label>Interaction type<select id="interaction-kind"><option value="">Hidden object only</option><option value="container">Container (open / close)</option><option value="toggle">Toggle (on / off)</option><option value="inspect">Inspect / read clue</option><option value="password">Passcode lock</option></select></label>
     <div id="interaction-fields"></div>`;
   const kind=target.interaction?.kind??'';
   panel.querySelector('#interaction-kind').value=kind;
+  panel.querySelector('#target-shape').value=target.hitArea.type;
+  panel.querySelector('#target-shape').addEventListener('change',event=>{snapshot();target.hitArea=convertHitArea(target.hitArea,event.target.value);refreshTargets();state.scene?.renderAreas();});
   const fields=panel.querySelector('#interaction-fields');
   const renderFields=()=>{
     const type=panel.querySelector('#interaction-kind').value;
@@ -197,14 +215,31 @@ function refreshTargets(){
   ['#visibility-condition','#visibility-object','#visibility-value'].forEach(selector=>panel.querySelector(selector).addEventListener('change',saveVisibility));
   panel.querySelector('#target-name').addEventListener('change',e=>{snapshot();target.name=e.target.value;refreshTargets();});
   panel.querySelector('#target-required').addEventListener('change',e=>{snapshot();target.required=e.target.checked;});
-  if(target.hitArea.type==='rectangle')panel.querySelector('#target-required').insertAdjacentHTML('afterend','<button id="convert-polygon" class="admin-quiet full">Convert hit area to polygon</button>');
-  panel.querySelector('#convert-polygon')?.addEventListener('click',()=>{const a=target.hitArea;snapshot();target.hitArea={type:'polygon',points:[{x:a.x,y:a.y},{x:a.x+a.width,y:a.y},{x:a.x+a.width,y:a.y+a.height},{x:a.x,y:a.y+a.height}]};refreshTargets();state.scene?.renderAreas();});
   panel.querySelector('#delete-target').addEventListener('click',()=>{snapshot();currentPage().targets=currentPage().targets.filter(t=>t.id!==target.id);state.selectedId=null;refreshTargets();state.scene?.renderAreas();});
   state.scene?.renderAreas();
 }
-function selectTarget(id,focus=false){state.selectedId=id;if(id)state.selectedLayerId=null;refreshTargets();refreshLayers();if(id&&focus)state.scene?.focusTarget(id);else state.scene?.renderAreas();}
+function selectTarget(id,focus=false){state.selectedId=id;if(id){state.selectedLayerId=null;setRightPanelTab('hidden');}refreshTargets();refreshLayers();if(id&&focus)state.scene?.focusTarget(id);else state.scene?.renderAreas();}
+function setRightPanelTab(tab){
+  root.querySelectorAll('[data-right-tab]').forEach(button=>button.classList.toggle('active',button.dataset.rightTab===tab));
+  root.querySelector('#scene-object-list').classList.toggle('hidden',tab!=='scene');
+  root.querySelector('#hidden-object-list').classList.toggle('hidden',tab!=='hidden');
+}
+function updateNoSelectionProperties(){root.querySelector('#no-selection-properties')?.classList.toggle('hidden',Boolean(state.selectedId||state.selectedLayerId));}
+function convertHitArea(area,type){
+  if(area.type===type)return area;
+  let left,top,right,bottom;
+  if(area.type==='rectangle'){left=area.x;top=area.y;right=area.x+area.width;bottom=area.y+area.height;}
+  else if(area.type==='ellipse'){left=area.x-area.radiusX;top=area.y-area.radiusY;right=area.x+area.radiusX;bottom=area.y+area.radiusY;}
+  else{const xs=area.points.map(point=>point.x),ys=area.points.map(point=>point.y);left=Math.min(...xs);top=Math.min(...ys);right=Math.max(...xs);bottom=Math.max(...ys);}
+  const width=Math.max(8,right-left),height=Math.max(8,bottom-top),x=left,y=top,cx=(left+right)/2,cy=(top+bottom)/2;
+  if(type==='rectangle')return{type,x,y,width,height};
+  if(type==='ellipse')return{type,x:cx,y:cy,radiusX:width/2,radiusY:height/2};
+  const points=area.type==='ellipse'?Array.from({length:16},(_,i)=>{const angle=(Math.PI*2*i)/16;return{x:cx+Math.cos(angle)*width/2,y:cy+Math.sin(angle)*height/2};}):[{x,y},{x:right,y},{x:right,y:bottom},{x,y:bottom}];
+  return{type:'polygon',points};
+}
 async function uploadBackground(event){
   const file=event.target.files[0];if(!file)return;
+  if(currentPage().scene.asset&&!confirm('Replace the current background image for this page?')){event.target.value='';return;}
   if(file.size>6*1024*1024){alert('Image must be 6 MB or smaller.');return;}
   const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});
   try{
@@ -212,7 +247,7 @@ async function uploadBackground(event){
     const image=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=result.asset;});
     snapshot();currentPage().scene={mode:'single-image',asset:result.asset,backgroundAssetId:result.id,width:image.naturalWidth,height:image.naturalHeight,layers:currentPage().scene.layers??[]};await refreshAssets();
     if(state.game){state.game.destroy(true);state.game=null;}startCanvas();root.querySelector('#empty-scene').classList.add('hidden');
-  }catch(error){alert(error.message);}
+  }catch(error){alert(error.message);}finally{event.target.value='';}
 }
 
 async function uploadLayer(event){
@@ -229,37 +264,37 @@ async function uploadLayer(event){
     const data=await readFileAsBase64(file),folder=state.assetFolder;
     const result=await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type,originalName:file.name,...assetUploadContext(folder,{animation})})});
     const asset={id:result.id,url:result.asset,mimeType:file.type,originalName:file.name,gameId:result.gameId,pageId:result.pageId,folder:result.folder,metadata:result.metadata};
-    state.assets.unshift(asset);refreshAssetLibrary();await placeAsset(asset);
+    state.assets.unshift(asset);refreshAssetLibrary();
   }catch(error){alert(error.message);}finally{URL.revokeObjectURL(previewUrl);event.target.value='';}
 }
 
 function refreshLayers(){
-  const list=root.querySelector('#layer-list');if(!list)return;
+  const list=root.querySelector('#layer-list'),panel=root.querySelector('#layer-properties');if(!list||!panel)return;
   const layers=currentPage().scene.layers??[];
-  list.innerHTML=layers.map((layer,index)=>'<button class="target-row '+(layer.id===state.selectedLayerId?'selected':'')+'" data-layer="'+index+'"><span class="target-number">▧</span><span>'+escapeHtml(layer.name)+'</span></button>').join('');
-  list.querySelectorAll('[data-layer]').forEach(b=>b.addEventListener('click',()=>{state.selectedLayerId=layers[Number(b.dataset.layer)].id;refreshLayers();}));
+  list.innerHTML=layers.map((layer,index)=>'<div class="scene-object-row"><button class="target-row '+(layer.id===state.selectedLayerId?'selected':'')+'" data-layer="'+index+'"><span class="target-number">▧</span><span>'+escapeHtml(layer.name)+'</span></button><button class="delete-button scene-object-delete" data-remove-layer="'+index+'" aria-label="Delete '+escapeHtml(layer.name)+'" title="Delete object">×</button></div>').join('')||'<p class="admin-empty">No scene objects yet. Place an image from the Asset Library.</p>';
+  list.querySelectorAll('[data-layer]').forEach(button=>button.addEventListener('click',()=>{state.selectedLayerId=layers[Number(button.dataset.layer)].id;state.selectedId=null;setRightPanelTab('scene');refreshLayers();refreshTargets();state.scene?.renderAreas();}));
+  list.querySelectorAll('[data-remove-layer]').forEach(button=>button.addEventListener('click',()=>removeLayer(Number(button.dataset.removeLayer))));
   const selected=layers.find(layer=>layer.id===state.selectedLayerId);
-  if(!selected){list.insertAdjacentHTML('beforeend','<p class="admin-hint">Select a layer to edit its position and scale.</p>');return;}
+  if(!selected){panel.innerHTML='';updateNoSelectionProperties();return;}
+  root.querySelector('#no-selection-properties').classList.add('hidden');
   const interactionId=state.previewInteractionId&&state.previewInteractionId!=='__base__'?state.previewInteractionId:null;
   const activeState=interactionId?state.previewStates[interactionId]:null;
   const stateOverride=interactionId&&activeState?(selected.stateOverrides?.[interactionId]?.[activeState]??{}):{};
   const transform={...selected,...stateOverride};
-  list.insertAdjacentHTML('beforeend','<div class="target-properties"><p class="admin-kicker">LAYER TRANSFORM</p><p class="admin-hint">'+(interactionId?'Editing the "'+escapeHtml(activeState)+'" preview state. Changes are stored only for this state.':'Editing the base layer transform.')+'</p><button id="make-hidden-object" class="admin-quiet full">＋ Create hidden object from this layer</button><label>X<input id="layer-x" type="number" value="'+(transform.x??0)+'"></label><label>Y<input id="layer-y" type="number" value="'+(transform.y??0)+'"></label><label>Scale X<input id="layer-sx" type="number" step="0.1" value="'+(transform.scaleX??1)+'"></label><label>Scale Y<input id="layer-sy" type="number" step="0.1" value="'+(transform.scaleY??1)+'"></label><label>Rotation (degrees)<input id="layer-rotation" type="number" value="'+((transform.rotation??0)*180/Math.PI)+'"></label><label class="check-label"><input id="layer-visible" type="checkbox" '+(transform.visible!==false?'checked':'')+'> Visible</label><label>Transition duration (ms)<input id="layer-duration" type="number" min="0" step="50" value="'+(transform.duration??selected.duration??420)+'"></label><div class="section-row"><button id="layer-up" class="admin-quiet">Move forward ↑</button><button id="layer-down" class="admin-quiet">Move backward ↓</button></div><button id="remove-layer" class="delete-button full">Remove layer from scene</button></div>');
-  list.querySelector('#make-hidden-object').addEventListener('click',()=>createTargetFromLayer(selected));
+  panel.innerHTML='<p class="admin-kicker">SCENE OBJECT PROPERTIES</p><p class="admin-hint">'+(interactionId?'Editing the "'+escapeHtml(activeState)+'" preview state. Changes are stored only for this state.':'Editing the base layer transform.')+'</p><button id="make-hidden-object" class="admin-quiet full">＋ Create hidden object from this layer</button><label>X<input id="layer-x" type="number" value="'+(transform.x??0)+'"></label><label>Y<input id="layer-y" type="number" value="'+(transform.y??0)+'"></label><label>Scale X<input id="layer-sx" type="number" step="0.1" value="'+(transform.scaleX??1)+'"></label><label>Scale Y<input id="layer-sy" type="number" step="0.1" value="'+(transform.scaleY??1)+'"></label><label>Rotation (degrees)<input id="layer-rotation" type="number" value="'+((transform.rotation??0)*180/Math.PI)+'"></label><label class="check-label"><input id="layer-visible" type="checkbox" '+(transform.visible!==false?'checked':'')+'> Visible</label><label>Transition duration (ms)<input id="layer-duration" type="number" min="0" step="50" value="'+(transform.duration??selected.duration??420)+'"></label><p class="admin-hint">Layer order controls which scene object appears in front when objects overlap.</p><div class="section-row"><button id="layer-up" class="admin-quiet">Raise layer ↑</button><button id="layer-down" class="admin-quiet">Lower layer ↓</button></div>';
+  panel.querySelector('#make-hidden-object').addEventListener('click',()=>createTargetFromLayer(selected));
   const setTransform=(key,value)=>{if(interactionId&&activeState){selected.stateOverrides??={};selected.stateOverrides[interactionId]??={};selected.stateOverrides[interactionId][activeState]??={};selected.stateOverrides[interactionId][activeState][key]=value;}else selected[key]=value;};
-  const bind=(id,key,convert=value=>Number(value))=>list.querySelector('#'+id).addEventListener('change',e=>{snapshot();setTransform(key,convert(e.target.value));if(!interactionId)syncLinkedTarget(selected);startCanvas();refreshTargets();refreshLayers();});
+  const bind=(id,key,convert=value=>Number(value))=>panel.querySelector('#'+id).addEventListener('change',event=>{snapshot();setTransform(key,convert(event.target.value));if(!interactionId)syncLinkedTarget(selected);startCanvas();refreshTargets();refreshLayers();});
   bind('layer-x','x');bind('layer-y','y');bind('layer-sx','scaleX');bind('layer-sy','scaleY');bind('layer-rotation','rotation',value=>Number(value)*Math.PI/180);bind('layer-duration','duration');
-  list.querySelector('#layer-visible').addEventListener('change',e=>{snapshot();setTransform('visible',e.target.checked);startCanvas();refreshLayers();});
-  list.querySelector('#layer-up').addEventListener('click',()=>moveLayer(layers.indexOf(selected),1));
-  list.querySelector('#layer-down').addEventListener('click',()=>moveLayer(layers.indexOf(selected),-1));
-  list.querySelector('#remove-layer').addEventListener('click',()=>{
-    if(!confirm('Remove this prop layer and its linked hidden-object target from the scene? The uploaded file will remain in the asset library.'))return;
-    snapshot();
-    currentPage().targets=currentPage().targets.filter(target=>target.layerId!==selected.id);
-    currentPage().scene.layers=currentPage().scene.layers.filter(layer=>layer.id!==selected.id);
-    state.selectedLayerId=null;state.selectedId=null;
-    startCanvas();refreshLayers();refreshTargets();
-  });
+  panel.querySelector('#layer-visible').addEventListener('change',event=>{snapshot();setTransform('visible',event.target.checked);startCanvas();refreshLayers();});
+  panel.querySelector('#layer-up').addEventListener('click',()=>moveLayer(layers.indexOf(selected),1));
+  panel.querySelector('#layer-down').addEventListener('click',()=>moveLayer(layers.indexOf(selected),-1));
+}
+function removeLayer(index){
+  const layer=(currentPage().scene.layers??[])[index];if(!layer)return;
+  if(!confirm('Delete this scene object and its linked hidden object? The uploaded asset will remain in the library.'))return;
+  snapshot();currentPage().targets=currentPage().targets.filter(target=>target.layerId!==layer.id);currentPage().scene.layers=currentPage().scene.layers.filter(item=>item.id!==layer.id);
+  state.selectedLayerId=null;state.selectedId=null;startCanvas();refreshLayers();refreshTargets();
 }
 function moveLayer(index,delta){const layers=currentPage().scene.layers??[];const next=index+delta;if(next<0||next>=layers.length)return;snapshot();[layers[index],layers[next]]=[layers[next],layers[index]];layers.forEach((layer,i)=>layer.depth=i+1);refreshLayers();startCanvas();}
 async function uploadAudio(event){const file=event.target.files[0];if(!file)return;if(file.size>12*1024*1024){alert('Audio must be 12 MB or smaller.');return;}const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});try{await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type,originalName:file.name,...assetUploadContext('audio')})});await refreshAssets();}catch(error){alert(error.message);}}
