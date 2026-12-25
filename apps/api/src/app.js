@@ -3,7 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { createHealthService } from './services/health-service.js';
 import { createSystemRepository } from './repositories/system-repository.js';
-import { createPlayerDataRepository, seedDemoGame } from './player-data.js';
+import { createPlayerDataRepository } from './player-data.js';
 import { createEditorRepository, validateEditorDraft } from './editor-data.js';
 import { createAdminAuth } from './admin-auth.js';
 import { randomUUID, createHash } from 'node:crypto';
@@ -17,7 +17,6 @@ export function createApp({ config, db }) {
   const playerData = createPlayerDataRepository(db);
   const editor = createEditorRepository(db);
   const adminAuth = createAdminAuth({ password: config.adminPassword ?? 'test-admin-password-long-enough', secret: config.adminSessionSecret, secureCookie: config.nodeEnv === 'production' });
-  seedDemoGame(db);
 
   app.disable('x-powered-by');
   app.use(helmet());

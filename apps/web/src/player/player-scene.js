@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { applyDayNightOverlay } from './day-night-overlay.js';
 import { pointInHitArea, createInteractionState, applyInteraction, isObjectVisible } from '@yhm/shared';
 
 export class PlayerScene extends Phaser.Scene {
@@ -29,9 +28,6 @@ export class PlayerScene extends Phaser.Scene {
       this.objects.set(layer.id, image);
     });
     
-    this.createInteractiveArtwork();
-    const overlayDepth=Math.max(120,110,48,...layers.map(layer=>layer.depth??0))+1;
-    this.interactionOverlay=this.add.rectangle(width/2,height/2,width,height,0x101827,1).setOrigin(0.5).setAlpha(this.interactionStates['day-night']==='night'?0.34:0).setDepth(overlayDepth);
     // Interaction hotspots remain invisible in normal play; only the artwork is shown.
     this.cameras.main.setBounds(0,0,width,height);
     this.resetView();
@@ -65,12 +61,11 @@ export class PlayerScene extends Phaser.Scene {
   runInteraction(target){
     const def=target.interaction;
     if(def.sound&&this.cache.audio.exists('sound-'+target.id))this.sound.play('sound-'+target.id);
+    if(def.action?.type==='password'&&this.interactionStates[def.id]===def.password?.successState){this.onInteraction?.({type:'password-success',target},this);return;}
     const result=applyInteraction(def,this.interactionStates[def.id],{states:this.interactionStates,foundObjectIds:[...this.foundIds]});
     if(!result.ok){this.onInteraction?.({type:'blocked',target,message:def.blockedMessage??'You cannot use this yet.'},this);return;}
     if(result.state!==undefined)this.interactionStates[def.id]=result.state;
-    if(target.id==='day-night')applyDayNightOverlay(this.interactionOverlay,result.state,Math.max(120,110,48,...(this.page.scene.layers??[]).map(layer=>layer.depth??0))+1);
     this.applyLayerStateOverrides(true);
-    this.updateInteractiveArtwork(true);
     if(result.modal){this.onInteraction?.({type:'inspect',target,modal:result.modal},this);}
     else if(result.password){this.onInteraction?.({type:'password',target,password:result.password},this);}
     else this.onInteraction?.({type:'changed',target,state:result.state},this);
@@ -82,72 +77,7 @@ export class PlayerScene extends Phaser.Scene {
     if(String(value)!==String(config.expected)){this.onInteraction?.({type:'password-error',target,message:config.failureMessage??'Incorrect code.'},this);return false;}
     this.interactionStates[target.interaction.id]=config.successState??'unlocked';
     this.applyLayerStateOverrides(true);
-    this.refreshVisibility();this.updateInteractiveArtwork(true);this.onInteraction?.({type:'password-success',target},this);return true;
-  }
-  createInteractiveArtwork(){
-    // Two hinged cupboard doors cover the cabinet in the background.
-    this.cupboardLeft=this.add.container(600,475).setDepth(42);
-    const left=this.add.graphics();
-    left.fillStyle(0x986b4d,1);left.fillRoundedRect(0,0,125,175,12);
-    left.lineStyle(9,0x704b36,1);left.strokeRoundedRect(0,0,125,175,12);
-    left.lineStyle(5,0xd0aa79,0.8);left.strokeRect(13,14,99,145);
-    left.fillStyle(0xe2c18a,1);left.fillCircle(104,88,7);
-    this.cupboardLeft.add(left);
-    this.cupboardRight=this.add.container(850,475).setDepth(42);
-    const right=this.add.graphics();
-    right.fillStyle(0x986b4d,1);right.fillRoundedRect(-125,0,125,175,12);
-    right.lineStyle(9,0x704b36,1);right.strokeRoundedRect(-125,0,125,175,12);
-    right.lineStyle(5,0xd0aa79,0.8);right.strokeRect(-112,14,99,145);
-    right.fillStyle(0xe2c18a,1);right.fillCircle(-104,88,7);
-    this.cupboardRight.add(right);
-
-    // Brass key is a real scene object, revealed only when the cupboard opens.
-    this.brassKey=this.add.container(725,555).setDepth(44);
-    const key=this.add.graphics();
-    key.lineStyle(12,0xe5bd58,1);key.strokeCircle(0,0,19);
-    key.lineBetween(18,0,72,0);key.lineBetween(54,0,54,17);key.lineBetween(68,0,68,13);
-    this.brassKey.add(key);this.brassKey.setVisible(false);
-
-    // Drawer front slides outward and reveals the note.
-    this.drawerVisual=this.add.container(405,780).setDepth(46);
-    const drawer=this.add.graphics();
-    drawer.fillStyle(0xa97856,1);drawer.fillRect(0,0,150,48);
-    drawer.lineStyle(7,0x765139,1);drawer.strokeRect(0,0,150,48);
-    drawer.fillStyle(0xe0c28b,1);drawer.fillRoundedRect(65,17,20,9,4);
-    this.drawerVisual.add(drawer);
-    this.letterVisual=this.add.container(470,835).setDepth(45);
-    const note=this.add.graphics();
-    note.fillStyle(0xf4e5c6,1);note.fillRect(0,0,105,75);
-    note.lineStyle(4,0xb79b70,1);note.strokeRect(0,0,105,75);
-    note.lineStyle(3,0x8c7659,1);note.lineBetween(14,20,90,20);note.lineBetween(14,34,85,34);note.lineBetween(14,48,70,48);
-    this.letterVisual.add(note);this.letterVisual.setVisible(false);
-
-    this.finalTokenVisual=this.add.container(770,900).setDepth(48);
-    const token=this.add.graphics();
-    token.fillStyle(0xf0ca69,1);token.fillPoints([{x:0,y:-28},{x:9,y:-9},{x:29,y:0},{x:9,y:9},{x:0,y:29},{x:-9,y:9},{x:-29,y:0},{x:-9,y:-9}],true);
-    token.lineStyle(5,0x9e773a,1);token.strokeCircle(0,0,23);
-    this.finalTokenVisual.add(token);this.finalTokenVisual.setVisible(false);
-    this.updateInteractiveArtwork(false);
-  }
-  updateInteractiveArtwork(animate=false){
-    const cupboardOpen=this.interactionStates.cupboard==='open';
-    const drawerOpen=this.interactionStates.drawer==='open';
-    const safeOpen=this.interactionStates.safe==='unlocked';
-    const cupboardTransition=this.page.targets.find(target=>target.id==='cupboard')?.interaction?.transition??{duration:420,ease:'Cubic.easeInOut'};
-    const applyAngle=(object,angle)=>{
-      if(!object)return;
-      if(animate){this.tweens.killTweensOf(object);this.tweens.add({targets:object,angle,duration:cupboardTransition.duration??420,ease:cupboardTransition.ease??'Cubic.easeInOut'});}
-      else object.setAngle(angle);
-    };
-    applyAngle(this.cupboardLeft,cupboardOpen?-72:0);
-    applyAngle(this.cupboardRight,cupboardOpen?72:0);
-    this.brassKey?.setVisible(cupboardOpen && !this.foundIds.has('brass-key'));
-    if(this.drawerVisual){
-      if(animate){const transition=this.page.targets.find(target=>target.id==='drawer')?.interaction?.transition??{duration:300,ease:'Cubic.easeOut'};this.tweens.killTweensOf(this.drawerVisual);this.tweens.add({targets:this.drawerVisual,y:drawerOpen?835:780,duration:transition.duration??300,ease:transition.ease??'Cubic.easeOut'});}
-      else this.drawerVisual.setY(drawerOpen?835:780);
-    }
-    this.letterVisual?.setVisible(drawerOpen);
-    this.finalTokenVisual?.setVisible(safeOpen && !this.foundIds.has('final-token'));
+    this.refreshVisibility();this.onInteraction?.({type:'password-success',target},this);return true;
   }
   refreshVisibility(){
     const context={states:this.interactionStates,foundObjectIds:[...this.foundIds]};
@@ -167,8 +97,6 @@ export class PlayerScene extends Phaser.Scene {
   hideFoundTarget(id) {
     const target=this.page.targets.find(item=>item.id===id);
     if(target?.layerId)this.objects.get(target.layerId)?.setVisible(false);
-    if(id==='brass-key')this.brassKey?.setVisible(false);
-    if(id==='final-token')this.finalTokenVisual?.setVisible(false);
   }
   setDebugHitAreas(enabled){this.debugHitGraphics?.setVisible(Boolean(enabled));if(enabled)this.drawDebugHitAreas();}
   drawDebugHitAreas(){

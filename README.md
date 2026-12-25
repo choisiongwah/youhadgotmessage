@@ -46,4 +46,4 @@ Browser automation and Playwright remain deferred. M4 does not include publishin
 
 ## Interactive scene authoring
 
-The M5 interaction schema and worked example are documented in [`docs/INTERACTIVE-SCENE-EDITOR-MANUAL.html`](docs/INTERACTIVE-SCENE-EDITOR-MANUAL.html). The example configuration is [`docs/examples/mystery-room.interactions.json`](docs/examples/mystery-room.interactions.json). Interactive scene definitions are data-driven; the shared interaction runtime evaluates state changes and safe declarative conditions without executing game-authored JavaScript.
+Interactive scene authoring is documented in [`docs/INTERACTIVE-SCENE-EDITOR-MANUAL.html`](docs/INTERACTIVE-SCENE-EDITOR-MANUAL.html). Scene definitions are data-driven; the shared interaction runtime evaluates state changes and declarative conditions without executing game-authored JavaScript.

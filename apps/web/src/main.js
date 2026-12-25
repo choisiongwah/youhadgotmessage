@@ -1,11 +1,8 @@
 import './styles.css';
-import { demoGame } from './player/demo-game.js';
 import { createPlayerGame } from './player/create-game.js';
 import { renderPlayerShell } from './player/player-ui.js';
 
 const root = document.querySelector('#app');
-const SESSION_KEY = 'yhm:demo-hidden-room:session';
-const interactionKey = (pageId) => 'yhm:demo-hidden-room:interactions:' + pageId;
 
 async function requestJson(url, options) {
   const response = await fetch(url, {
@@ -18,80 +15,67 @@ async function requestJson(url, options) {
 
 async function bootstrap() {
   if (!root) return;
-  let game = demoGame;
-  let session = null;
-  let page = demoGame.page;
-  let foundTargetIds = [];
+  const gameId = new URLSearchParams(window.location.search).get('gameId');
+  if (!gameId) {
+    root.innerHTML = '<section class="admin-login"><div class="admin-brand">YHM <span>STUDIO</span></div><h1>No game selected</h1><p>Open a published game with its gameId, or start creating one in the editor.</p><a class="admin-primary" href="/admin.html">Open editor</a></section>';
+    return;
+  }
 
   try {
-    game = await requestJson('/api/games/demo-hidden-room');
-    let sessionId = localStorage.getItem(SESSION_KEY);
+    const game = await requestJson('/api/games/' + encodeURIComponent(gameId));
+    const sessionKey = 'yhm:' + game.id + ':session';
+    let session = null;
+    let sessionId = localStorage.getItem(sessionKey);
     if (sessionId) {
       try { session = await requestJson('/api/player/sessions/' + encodeURIComponent(sessionId)); }
-      catch { localStorage.removeItem(SESSION_KEY); }
+      catch { localStorage.removeItem(sessionKey); }
     }
     if (!session) {
       session = await requestJson('/api/player/sessions', {
         method: 'POST', body: JSON.stringify({ gameId: game.id }),
       });
-      localStorage.setItem(SESSION_KEY, session.id);
+      localStorage.setItem(sessionKey, session.id);
     }
-    page = game.pages.find((item) => item.id === session.current_page_id) ?? game.pages.find((item) => item.id === game.start_page_id);
-    foundTargetIds = session.progress.find((item) => item.pageId === page.id)?.foundTargetIds ?? [];
-  } catch (error) {
-    console.warn('Player API unavailable; starting bundled demo without saved progress.', error);
-    game = demoGame;
-    page = demoGame.page;
-  }
+    const page = game.pages.find(item => item.id === session.current_page_id) ?? game.pages.find(item => item.id === game.start_page_id);
+    if (!page) throw new Error('This game has no playable page.');
+    const foundTargetIds = session.progress.find(item => item.pageId === page.id)?.foundTargetIds ?? [];
+    const interactionKey = 'yhm:' + game.id + ':interactions:' + page.id;
+    let interactionStates = {};
+    try { interactionStates = JSON.parse(localStorage.getItem(interactionKey) ?? '{}'); } catch { localStorage.removeItem(interactionKey); }
 
-  const pageGame = { ...game, page };
-  let interactionStates = {};
-  try { interactionStates = JSON.parse(localStorage.getItem(interactionKey(page.id)) ?? '{}'); } catch { localStorage.removeItem(interactionKey(page.id)); }
-  const ui = renderPlayerShell(root, pageGame, {
-    initialFoundIds: foundTargetIds,
-    onInteractionState: (states) => localStorage.setItem(interactionKey(page.id), JSON.stringify(states)),
-    onProgress: (ids, completed) => {
-      if (!session) return;
-      return requestJson('/api/player/sessions/' + encodeURIComponent(session.id) + '/progress', {
-        method: 'PUT',
-        body: JSON.stringify({ pageId: page.id, foundTargetIds: ids, completed }),
-      });
-    },
-    onNext: async () => {
-      if (!session) return { completed: true };
-      return requestJson('/api/player/sessions/' + encodeURIComponent(session.id) + '/advance', { method: 'POST' });
-    },
-    onReplay: async () => {
-      localStorage.removeItem(interactionKey(page.id));
-      if (session) {
+    const ui = renderPlayerShell(root, { ...game, page }, {
+      initialFoundIds: foundTargetIds,
+      onInteractionState: states => localStorage.setItem(interactionKey, JSON.stringify(states)),
+      onProgress: (ids, completed) => requestJson('/api/player/sessions/' + encodeURIComponent(session.id) + '/progress', {
+        method: 'PUT', body: JSON.stringify({ pageId: page.id, foundTargetIds: ids, completed }),
+      }),
+      onNext: () => requestJson('/api/player/sessions/' + encodeURIComponent(session.id) + '/advance', { method: 'POST' }),
+      onReplay: async () => {
+        localStorage.removeItem(interactionKey);
         const fresh = await requestJson('/api/player/sessions', {
           method: 'POST', body: JSON.stringify({ gameId: game.id }),
         });
-        localStorage.setItem(SESSION_KEY, fresh.id);
-      } else {
-        localStorage.removeItem(SESSION_KEY);
-      }
-    },
-  });
+        localStorage.setItem(sessionKey, fresh.id);
+      },
+    });
 
-  let scene = null;
-  const gameInstance = createPlayerGame({
-    parent: 'game-canvas',
-    page,
-    foundTargetIds,
-    interactionStates,
-    onFound: (target) => ui.onFound(target),
-    onMiss: () => ui.onMiss(),
-    onReady: (instance) => { scene = instance; ui.setScene(instance); },
-    onInteraction: (event, instance) => ui.onInteraction(event, instance),
-  });
-
-  window.addEventListener('pagehide', () => {
-    gameInstance.destroy(true);
-  }, { once: true });
+    const gameInstance = createPlayerGame({
+      parent: 'game-canvas', page, foundTargetIds, interactionStates,
+      onFound: target => ui.onFound(target), onMiss: () => ui.onMiss(),
+      onReady: instance => ui.setScene(instance),
+      onInteraction: (event, instance) => ui.onInteraction(event, instance),
+    });
+    window.addEventListener('pagehide', () => gameInstance.destroy(true), { once: true });
+  } catch (error) {
+    root.innerHTML = '<section class="admin-login"><div class="admin-brand">YHM <span>STUDIO</span></div><h1>Game unavailable</h1><p>' + escapeHtml(error.message) + '</p><a class="admin-primary" href="/admin.html">Open editor</a></section>';
+  }
 }
 
-bootstrap().catch((error) => {
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+}
+
+bootstrap().catch(error => {
   console.error(error);
   if (root) root.textContent = 'Unable to load this game right now. Please refresh to try again.';
 });

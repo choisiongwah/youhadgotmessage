@@ -9,41 +9,16 @@ export function createEditorRepository(db) {
   const save = db.prepare(`INSERT INTO editor_drafts (id, title, config_json, updated_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)
     ON CONFLICT(id) DO UPDATE SET title=excluded.title, config_json=excluded.config_json, updated_at=CURRENT_TIMESTAMP`);
   if (!get.get(initialDraft.id)) save.run(initialDraft.id, initialDraft.title, JSON.stringify(initialDraft));
-  function getDemoDraft() {
-    const game = db.prepare('SELECT id,title,start_page_id FROM games WHERE id=?').get('demo-hidden-room');
-    if (!game) return null;
-    const pages = db.prepare('SELECT page_json FROM game_pages WHERE game_id=? ORDER BY display_order').all(game.id).map(row => JSON.parse(row.page_json));
-    return { id: game.id, title: game.title, startPageId: game.start_page_id, pages };
-  }
   return {
     listGames() {
       const starter = get.get(initialDraft.id);
-      const demo = db.prepare('SELECT id,title FROM games WHERE id=?').get('demo-hidden-room');
-      return [
-        { id: 'starter-game', title: starter?.title ?? initialDraft.title, kind: 'Draft', status: 'Unpublished' },
-        ...(demo ? [{ id: demo.id, title: demo.title, kind: 'Demo game', status: 'Playable' }] : []),
-      ];
+      return [{ id: 'starter-game', title: starter?.title ?? initialDraft.title, kind: 'Draft', status: 'Unpublished' }];
     },
     getDraft(id = 'starter-game') {
-      if (id === 'demo-hidden-room') return getDemoDraft();
       const row = get.get(id);
       return row ? { ...JSON.parse(row.config_json), updatedAt: row.updated_at } : null;
     },
     saveDraft(config) {
-      if (config.id === 'demo-hidden-room') {
-        const current = getDemoDraft();
-        if (!current) throw new Error('Demo game not found.');
-        const update = db.transaction(() => {
-          db.prepare('UPDATE games SET title=?, start_page_id=? WHERE id=?').run(config.title, config.startPageId, config.id);
-          for (let i=0;i<config.pages.length;i++) {
-            const page=config.pages[i];
-            db.prepare('UPDATE game_pages SET page_json=?, display_order=? WHERE id=? AND game_id=?')
-              .run(JSON.stringify(page), i+1, page.id, config.id);
-          }
-        });
-        update();
-        return this.getDraft(config.id);
-      }
       save.run(config.id, config.title, JSON.stringify(config));
       return this.getDraft(config.id);
     },
@@ -53,7 +28,7 @@ export function createEditorRepository(db) {
 export function validateEditorDraft(config) {
   const errors = [];
   if (!config || typeof config !== 'object' || Array.isArray(config)) return ['Draft must be an object.'];
-  if (!['starter-game', 'demo-hidden-room'].includes(config.id)) errors.push('Game ID is invalid.');
+  if (config.id !== 'starter-game') errors.push('Game ID is invalid.');
   if (typeof config.title !== 'string' || !config.title.trim()) errors.push('Game title is required.');
   if (!Array.isArray(config.pages) || config.pages.length === 0) errors.push('At least one page is required.');
   const pageIds = new Set();
@@ -98,6 +73,5 @@ export function validateEditorDraft(config) {
     }
   }
   if (!pageIds.has(config.startPageId)) errors.push('Start page must reference an existing page.');
-  if (config.id==='demo-hidden-room' && config.pages.length!==1) errors.push('The demo currently supports editing its existing page only.');
   return errors;
 }

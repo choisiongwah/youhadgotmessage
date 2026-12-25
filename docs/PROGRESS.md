@@ -27,7 +27,7 @@
 - [x] CI install, unit tests, API/SQLite health smoke test and workspace build.
 
 ## M2 — Player vertical slice
-- [x] Portrait-first Phaser player, bundled demo scene and target checklist.
+- [x] Portrait-first Phaser player and configurable target checklist.
 - [x] Polygon, rectangle and ellipse hit detection.
 - [x] Correct/wrong tap feedback, zoom, pinch and pan.
 - [x] Optional motion gesture manager with permission-on-demand and touch fallback.

@@ -4,10 +4,15 @@ import { adminRequest } from './admin-api.js';
 import { EditorScene } from './editor-scene.js';
 
 const root = document.querySelector('#app');
-const state = { draft: null, games: [], gameId: 'starter-game', pageIndex: 0, selectedId: null, selectedLayerId: null, tool: 'select', history: [], future: [], game: null, scene: null, dirty: false, assets: [], assetFolder: 'props', previewInteractionId: null, previewStates: {}, previewLighting: 'day' };
+const state = { draft: null, games: [], gameId: 'starter-game', pageIndex: 0, selectedId: null, selectedLayerId: null, editorMode: 'scene', tool: 'select', history: [], future: [], game: null, scene: null, dirty: false, assets: [], assetFolder: 'props', previewInteractionId: null, previewStates: {} };
 const currentPage = () => state.draft.pages[state.pageIndex];
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function copyText(value){
+  if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(String(value));return;}
+  const input=document.createElement('textarea');input.value=String(value);input.style.position='fixed';input.style.opacity='0';document.body.append(input);input.select();
+  const copied=document.execCommand('copy');input.remove();if(!copied)throw new Error('Clipboard copy failed');
+}
 function snapshot() { state.history.push(clone(state.draft)); if (state.history.length > 60) state.history.shift(); state.future = []; state.dirty = true; updateSaveState(); }
 function updateSaveState() { const el=root.querySelector('#save-state'); if(el) el.textContent=state.dirty?'Unsaved changes':'All changes saved'; }
 function renderLogin(message='') {
@@ -23,7 +28,7 @@ async function bootEditor(gameId = state.gameId) {
   state.gameId=gameId;
   state.draft=await adminRequest('/api/admin/draft?gameId='+encodeURIComponent(gameId));
   state.assets=(await adminRequest('/api/admin/assets')).assets;
-  state.pageIndex=0; state.selectedId=null; state.selectedLayerId=null; state.previewInteractionId=null; state.previewStates={}; state.previewLighting='day';
+  state.pageIndex=0; state.selectedId=null; state.selectedLayerId=null; state.editorMode='scene'; state.previewInteractionId=null; state.previewStates={};
   state.history=[]; state.future=[]; state.dirty=false;
   renderEditor();
   startCanvas();
@@ -46,7 +51,7 @@ function renderEditor() {
           <div class="admin-divider"></div><label class="upload-zone" for="layer-file"><span>＋</span><strong>Upload image to library</strong><small>PNG or WebP · max 12 MB</small></label><input id="layer-file" type="file" accept="image/png,image/webp" hidden><label class="upload-zone" for="audio-file"><span>♫</span><strong>Upload sound</strong><small>MP3, OGG or WAV · max 12 MB</small></label><input id="audio-file" type="file" accept="audio/mpeg,audio/ogg,audio/wav" hidden><div id="audio-list" class="target-items"></div><label class="upload-zone" for="font-file"><span>Aa</span><strong>Upload font</strong><small>WOFF2 · max 12 MB</small></label><input id="font-file" type="file" accept="font/woff2,.woff2" hidden><div id="font-list" class="target-items"></div>
           </div>
         </aside>
-        <main class="admin-canvas-area"><div class="canvas-toolbar"><span>SCENE EDITOR</span><span id="canvas-dimensions"></span><div class="canvas-zoom"><button id="zoom-out" class="admin-quiet" title="Zoom out" aria-label="Zoom out">−</button><span id="zoom-level">100%</span><button id="zoom-in" class="admin-quiet" title="Zoom in" aria-label="Zoom in">+</button><button id="zoom-reset" class="admin-quiet">Fit scene</button></div><label class="preview-control">Preview object<select id="preview-interaction"></select></label><label class="preview-control">State<select id="preview-state"></select></label><label class="preview-control">Lighting<select id="preview-lighting"><option value="day">Day</option><option value="night">Night (dim)</option></select></label><button id="preview" class="admin-quiet">Preview page</button></div><div class="editor-stage"><div id="editor-canvas"></div><div id="empty-scene" class="empty-scene ${currentPage().scene.asset?'hidden':''}">Upload a background illustration to start editing.</div></div><div class="canvas-foot"><span>Drag empty scene space to pan · use − / + to zoom</span><span>Changes are saved to draft only</span></div></main>
+        <main class="admin-canvas-area"><div class="canvas-toolbar"><span>SCENE EDITOR</span><span id="canvas-dimensions"></span><div class="canvas-zoom"><button id="zoom-out" class="admin-quiet" title="Zoom out" aria-label="Zoom out">−</button><span id="zoom-level">100%</span><button id="zoom-in" class="admin-quiet" title="Zoom in" aria-label="Zoom in">+</button><button id="zoom-reset" class="admin-quiet">Fit scene</button></div><label class="preview-control">Preview object<select id="preview-interaction"></select></label><label class="preview-control">State<select id="preview-state"></select></label><button id="preview" class="admin-quiet">Preview page</button></div><div class="editor-stage"><div id="editor-canvas"></div><div id="empty-scene" class="empty-scene ${currentPage().scene.asset?'hidden':''}">Upload a background illustration to start editing.</div></div><div class="canvas-foot"><span>Drag empty scene space to pan · use − / + to zoom</span><span>Changes are saved to draft only</span></div></main>
         <aside class="admin-tools-panel">
           <div class="right-panel-upper">
             <nav class="right-panel-tabs" aria-label="Object lists"><button type="button" class="right-panel-tab active" data-right-tab="scene">Scene objects</button><button type="button" class="right-panel-tab" data-right-tab="hidden">Hidden objects</button></nav>
@@ -113,7 +118,7 @@ async function placeAsset(asset){
   const x=Math.max(0,Math.round((page.scene.width-frameWidth)/2)), y=Math.max(0,Math.round((page.scene.height-frameHeight)/2));
   snapshot();
   const layer={id:'layer-'+crypto.randomUUID(),name:asset.originalName.replace(/\\.[^.]+$/,''),asset:asset.url,assetId:asset.id,x,y,width:frameWidth,height:frameHeight,depth:page.scene.layers.length+1,scaleX:1,scaleY:1,rotation:0,visible:true,animation};
-  page.scene.layers.push(layer);state.selectedLayerId=layer.id;startCanvas();refreshLayers();
+  page.scene.layers.push(layer);state.selectedLayerId=layer.id;state.scene?.syncLayers();refreshLayers();
   if(asset.folder==='hidden-objects')createTargetFromLayer(layer);
 }
 function createTargetFromLayer(layer){
@@ -129,9 +134,9 @@ function syncLinkedTarget(layer){
 }
 
 function refreshPreviewControls(){
-  const objectSelect=root.querySelector('#preview-interaction'),stateSelect=root.querySelector('#preview-state'),lightingSelect=root.querySelector('#preview-lighting');
-  if(!objectSelect||!stateSelect||!lightingSelect)return;
-  const options=currentPage().targets.filter(t=>t.interaction?.states?.length===2);
+  const objectSelect=root.querySelector('#preview-interaction'),stateSelect=root.querySelector('#preview-state');
+  if(!objectSelect||!stateSelect)return;
+  const options=currentPage().targets.filter(t=>t.interaction?.states?.length===2||t.interaction?.kind==='password');
   if(!options.length){objectSelect.innerHTML='<option value="">No stateful objects</option>';stateSelect.innerHTML='<option value="">—</option>';objectSelect.disabled=true;stateSelect.disabled=true;state.previewInteractionId=null;}
   else{
     objectSelect.disabled=false;
@@ -139,13 +144,11 @@ function refreshPreviewControls(){
     objectSelect.innerHTML='<option value="__base__">Base scene</option>'+options.map(t=>'<option value="'+escapeHtml(t.interaction.id)+'">'+escapeHtml(t.name)+'</option>').join('');objectSelect.value=state.previewInteractionId??'__base__';
     const target=options.find(t=>t.interaction.id===state.previewInteractionId);
     if(!target){stateSelect.disabled=true;stateSelect.innerHTML='<option value="">—</option>';}
-    else{stateSelect.disabled=false;const states=target.interaction.states;state.previewStates[state.previewInteractionId]??=target.interaction.initialState??states[0].id;stateSelect.innerHTML=states.map(item=>'<option value="'+escapeHtml(item.id)+'">'+escapeHtml(item.id)+'</option>').join('');stateSelect.value=state.previewStates[state.previewInteractionId];}
+    else{stateSelect.disabled=false;const states=target.interaction.kind==='password'?[{id:target.interaction.initialState??'locked'},{id:target.interaction.password?.successState??'unlocked'}]:target.interaction.states;state.previewStates[state.previewInteractionId]??=target.interaction.initialState??states[0].id;stateSelect.innerHTML=states.map(item=>'<option value="'+escapeHtml(item.id)+'">'+escapeHtml(item.id)+'</option>').join('');stateSelect.value=state.previewStates[state.previewInteractionId];}
   }
-  lightingSelect.value=state.previewLighting;
-  objectSelect.onchange=()=>{state.previewInteractionId=objectSelect.value;refreshPreviewControls();refreshLayers();state.scene?.setPreview(state.previewStates,state.previewLighting);};
-  stateSelect.onchange=()=>{if(!state.previewInteractionId||state.previewInteractionId==='__base__')return;state.previewStates[state.previewInteractionId]=stateSelect.value;refreshLayers();state.scene?.setPreview(state.previewStates,state.previewLighting);};
-  lightingSelect.onchange=()=>{state.previewLighting=lightingSelect.value;state.scene?.setPreview(state.previewStates,state.previewLighting);};
-  state.scene?.setPreview(state.previewStates,state.previewLighting);
+  objectSelect.onchange=()=>{state.previewInteractionId=objectSelect.value;refreshPreviewControls();refreshLayers();state.scene?.setPreview(state.previewStates);};
+  stateSelect.onchange=()=>{if(!state.previewInteractionId||state.previewInteractionId==='__base__')return;state.previewStates[state.previewInteractionId]=stateSelect.value;refreshLayers();state.scene?.setPreview(state.previewStates);};
+  state.scene?.setPreview(state.previewStates);
 }
 function startCanvas(){
   if(state.game)state.game.destroy(true);
@@ -154,9 +157,9 @@ function startCanvas(){
   if(!page.scene.asset)return;
   root.querySelector('#empty-scene').classList.add('hidden');
   state.game=new Phaser.Game({type:Phaser.AUTO,parent:'editor-canvas',backgroundColor:'#27231f',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH,width:page.scene.width,height:page.scene.height},render:{antialias:true},scene:[]});
-  state.scene=new EditorScene({draft:state.draft,onSelect:selectTarget,onChange:()=>{snapshot();refreshTargets();},onSelectLayer:(id)=>{state.selectedLayerId=id;if(id){state.selectedId=null;setRightPanelTab('scene');}refreshLayers();refreshTargets();state.scene?.renderAreas();},onLayerChange:(phase)=>{if(phase==='before')snapshot();else{refreshLayers();refreshTargets();}},onZoomChange:zoom=>{const label=root.querySelector('#zoom-level');if(label)label.textContent=Math.round(zoom*100)+'%';},getTool:()=>state.tool,getSelectedId:()=>state.selectedId,getSelectedLayerId:()=>state.selectedLayerId,getPreviewStates:()=>state.previewStates,getPreviewLighting:()=>state.previewLighting,getPreviewInteractionId:()=>state.previewInteractionId==='__base__'?null:state.previewInteractionId});
+  state.scene=new EditorScene({draft:state.draft,onSelect:selectTarget,onChange:()=>{snapshot();refreshTargets();},onSelectLayer:(id)=>{state.selectedLayerId=id;if(id){state.selectedId=null;setRightPanelTab('scene');}refreshLayers();refreshTargets();state.scene?.renderAreas();},onLayerChange:(phase)=>{if(phase==='before')snapshot();else{refreshLayers();refreshTargets();}},onZoomChange:zoom=>{const label=root.querySelector('#zoom-level');if(label)label.textContent=Math.round(zoom*100)+'%';},getTool:()=>state.tool,getSelectedId:()=>state.selectedId,getSelectedLayerId:()=>state.selectedLayerId,getEditMode:()=>state.editorMode,getPreviewStates:()=>state.previewStates,getPreviewInteractionId:()=>state.previewInteractionId==='__base__'?null:state.previewInteractionId});
   state.game.scene.add('EditorScene',state.scene,true);
-  state.scene.setPreview(state.previewStates,state.previewLighting);
+  state.scene.setPreview(state.previewStates);
 }
 function refreshTargets(){
   refreshPreviewControls();
@@ -169,37 +172,52 @@ function refreshTargets(){
   target.interaction ??= null;
   panel.innerHTML=`<div class="section-row"><p class="admin-kicker">SELECTED OBJECT</p><button id="delete-target" class="delete-button">Delete</button></div>
     <label>Object name<input id="target-name" value="${escapeHtml(target.name)}"></label>
-    <label class="check-label"><input id="target-required" type="checkbox" ${target.required?'checked':''}> Required to complete page</label>
+    <label class="check-label"><input id="target-required" type="checkbox" ${target.required?'checked':''} ${target.interaction?'disabled':''}> Required to complete page</label>
+    ${target.interaction?'<p class="admin-hint">Interactive objects do not appear in “Find these” and do not block page completion.</p>':''}
+    <label>Scene object<select id="target-layer"><option value="">None (background hit area)</option>${(currentPage().scene.layers??[]).map(layer=>'<option value="'+escapeHtml(layer.id)+'">'+escapeHtml(layer.name)+'</option>').join('')}</select></label>
     <label>Hit area shape<select id="target-shape"><option value="rectangle">Rectangle</option><option value="ellipse">Ellipse</option><option value="polygon">Polygon</option></select></label>
     <div class="admin-divider"></div><p class="admin-kicker">BEHAVIOUR</p>
-    <label>Interaction type<select id="interaction-kind"><option value="">Hidden object only</option><option value="container">Container (open / close)</option><option value="toggle">Toggle (on / off)</option><option value="inspect">Inspect / read clue</option><option value="password">Passcode lock</option></select></label>
+    <label>Interaction type<select id="interaction-kind"><option value="">Hidden object only</option><option value="toggle">Toggle (two states)</option><option value="inspect">Inspect / read clue</option><option value="password">Passcode lock</option></select></label>
     <div id="interaction-fields"></div>`;
   const kind=target.interaction?.kind??'';
-  panel.querySelector('#interaction-kind').value=kind;
+  const displayKind=kind==='container'?'toggle':kind;
+  panel.querySelector('#interaction-kind').value=displayKind;
+  panel.querySelector('#target-layer').value=target.layerId??'';
   panel.querySelector('#target-shape').value=target.hitArea.type;
+  panel.querySelector('#target-layer').addEventListener('change',event=>{
+    snapshot();
+    const previous=currentPage().scene.layers?.find(layer=>layer.id===target.layerId);
+    if(previous?.targetId===target.id)delete previous.targetId;
+    const layer=currentPage().scene.layers?.find(item=>item.id===event.target.value);
+    if(layer){target.layerId=layer.id;layer.targetId=target.id;syncLinkedTarget(layer);}
+    else delete target.layerId;
+    refreshTargets();state.scene?.renderAreas();
+  });
   panel.querySelector('#target-shape').addEventListener('change',event=>{snapshot();target.hitArea=convertHitArea(target.hitArea,event.target.value);refreshTargets();state.scene?.renderAreas();});
   const fields=panel.querySelector('#interaction-fields');
   const renderFields=()=>{
     const type=panel.querySelector('#interaction-kind').value;
     if(!type){fields.innerHTML='';return;}
-    const def=target.interaction??{id:target.id,kind:type,initialState:type==='password'?'locked':type==='toggle'?'off':'closed',states:type==='toggle'?[{id:'off'},{id:'on'}]:[{id:'closed'},{id:'open'}],action:{type:type==='inspect'?'inspect':type==='password'?'password':'toggle_state'}};
+    const def=target.interaction??{id:target.id,kind:type,initialState:type==='password'?'locked':type==='toggle'?'off':'closed',states:type==='toggle'?[{id:'off'},{id:'on'}]:type==='password'?[{id:'locked'},{id:'unlocked'}]:[{id:'closed'},{id:'open'}],action:{type:type==='inspect'?'inspect':type==='password'?'password':'toggle_state'}};
     target.interaction=def;def.kind=type;def.id=target.id;
     if(type==='inspect'){def.action={type:'inspect'};def.modal??={title:target.name,body:'Add the clue or message shown to the player.'};fields.innerHTML=`<label>Modal heading<input id="interaction-title" value="${escapeHtml(def.modal.title)}"></label><label>Clue / message<textarea id="interaction-body" rows="3">${escapeHtml(def.modal.body)}</textarea></label>`;}
-    else if(type==='password'){def.action={type:'password'};def.password??={expected:'1234',successState:'unlocked',failureMessage:'Incorrect code.'};fields.innerHTML=`<label>Passcode<input id="interaction-code" value="${escapeHtml(def.password.expected)}"></label><label>Wrong code message<input id="interaction-failure" value="${escapeHtml(def.password.failureMessage)}"></label>`;}
-    else {def.action={type:'toggle_state'};def.states=type==='toggle'?[{id:'off'},{id:'on'}]:[{id:'closed'},{id:'open'}];def.initialState??=def.states[0].id;def.transition??={duration:420,ease:'Cubic.easeInOut'};fields.innerHTML=`<label>Initial state<select id="interaction-initial"><option value="${def.states[0].id}">${def.states[0].id}</option><option value="${def.states[1].id}">${def.states[1].id}</option></select></label><label>Transition duration (ms)<input id="interaction-duration" type="number" min="0" step="50" value="${def.transition.duration??420}"></label><label>Transition easing<select id="interaction-ease"><option value="Cubic.easeInOut">Smooth in / out</option><option value="Cubic.easeOut">Ease out</option><option value="Linear">Linear</option></select></label>`;fields.querySelector('#interaction-initial').value=def.initialState;fields.querySelector('#interaction-ease').value=def.transition.ease??'Cubic.easeInOut';}
+    else if(type==='password'){def.action={type:'password'};def.initialState??='locked';def.password??={expected:'1234',successState:'unlocked',failureMessage:'Incorrect code.'};def.password.successState??='unlocked';if(def.password.successState===def.initialState)def.password.successState='unlocked';def.states=[{id:def.initialState},{id:def.password.successState}];fields.innerHTML=`<label>Passcode<input id="interaction-code" value="${escapeHtml(def.password.expected)}"></label><label>Wrong code message<input id="interaction-failure" value="${escapeHtml(def.password.failureMessage)}"></label><label>State after valid passcode<input id="interaction-success-state" value="${escapeHtml(def.password.successState)}"></label><p class="admin-hint">Use this state for scene-layer overrides or to reveal another object.</p>`;}
+    else {def.action={type:'toggle_state'};if(!Array.isArray(def.states)||def.states.length!==2)def.states=[{id:'off'},{id:'on'}];def.initialState??=def.states[0].id;fields.innerHTML=`<label>Initial state<select id="interaction-initial"><option value="${def.states[0].id}">${def.states[0].id}</option><option value="${def.states[1].id}">${def.states[1].id}</option></select></label>`;fields.querySelector('#interaction-initial').value=def.initialState;}
     fields.querySelectorAll('input,textarea,select').forEach(el=>el.addEventListener('change',()=>{
       snapshot();
       if(el.id==='interaction-title')def.modal.title=el.value;
       if(el.id==='interaction-body')def.modal.body=el.value;
       if(el.id==='interaction-code')def.password.expected=el.value;
       if(el.id==='interaction-failure')def.password.failureMessage=el.value;
+      if(el.id==='interaction-success-state'){
+        const nextState=el.value.trim();
+        if(nextState&&nextState!==def.initialState){const previousState=def.password.successState;def.password.successState=nextState;def.states[1].id=nextState;if(state.previewStates[def.id]===previousState)state.previewStates[def.id]=nextState;refreshPreviewControls();state.scene?.setPreview(state.previewStates);}
+      }
       if(el.id==='interaction-initial')def.initialState=el.value;
-      if(el.id==='interaction-duration')def.transition.duration=Number(el.value);
-      if(el.id==='interaction-ease')def.transition.ease=el.value;
     }));
   };
   panel.querySelector('#interaction-kind').addEventListener('change',()=>{snapshot();const type=panel.querySelector('#interaction-kind').value;target.interaction=type?{id:target.id,kind:type}:null;renderFields();refreshTargets();});
-  if(kind)renderFields();
+  if(displayKind)renderFields();
   fields.insertAdjacentHTML('beforeend','<div class="admin-divider"></div><p class="admin-kicker">INTERACTION CONDITION</p><label>Allow interaction when<select id="interaction-condition"><option value="">Always</option><option value="object_found">An object has been found</option><option value="state_is">Another object is in a state</option></select></label><label>Object ID<input id="condition-object" placeholder="e.g. brass-key"></label><label>Required state (state_is only)<input id="condition-value" placeholder="e.g. open"></label>');
   const condition=target.interaction?.condition??null;
   panel.querySelector('#interaction-condition').value=condition?.type??'';
@@ -215,14 +233,18 @@ function refreshTargets(){
   ['#visibility-condition','#visibility-object','#visibility-value'].forEach(selector=>panel.querySelector(selector).addEventListener('change',saveVisibility));
   panel.querySelector('#target-name').addEventListener('change',e=>{snapshot();target.name=e.target.value;refreshTargets();});
   panel.querySelector('#target-required').addEventListener('change',e=>{snapshot();target.required=e.target.checked;});
-  panel.querySelector('#delete-target').addEventListener('click',()=>{snapshot();currentPage().targets=currentPage().targets.filter(t=>t.id!==target.id);state.selectedId=null;refreshTargets();state.scene?.renderAreas();});
+  panel.querySelector('#delete-target').addEventListener('click',()=>{snapshot();const linked=currentPage().scene.layers?.find(layer=>layer.id===target.layerId);if(linked?.targetId===target.id)delete linked.targetId;currentPage().targets=currentPage().targets.filter(t=>t.id!==target.id);state.selectedId=null;refreshTargets();state.scene?.renderAreas();});
   state.scene?.renderAreas();
 }
 function selectTarget(id,focus=false){state.selectedId=id;if(id){state.selectedLayerId=null;setRightPanelTab('hidden');}refreshTargets();refreshLayers();if(id&&focus)state.scene?.focusTarget(id);else state.scene?.renderAreas();}
 function setRightPanelTab(tab){
+  state.editorMode=tab;
+  if(tab==='hidden')state.selectedLayerId=null;
+  else if(tab==='scene')state.selectedId=null;
   root.querySelectorAll('[data-right-tab]').forEach(button=>button.classList.toggle('active',button.dataset.rightTab===tab));
   root.querySelector('#scene-object-list').classList.toggle('hidden',tab!=='scene');
   root.querySelector('#hidden-object-list').classList.toggle('hidden',tab!=='hidden');
+  state.scene?.renderAreas();
 }
 function updateNoSelectionProperties(){root.querySelector('#no-selection-properties')?.classList.toggle('hidden',Boolean(state.selectedId||state.selectedLayerId));}
 function convertHitArea(area,type){
@@ -271,8 +293,9 @@ async function uploadLayer(event){
 function refreshLayers(){
   const list=root.querySelector('#layer-list'),panel=root.querySelector('#layer-properties');if(!list||!panel)return;
   const layers=currentPage().scene.layers??[];
-  list.innerHTML=layers.map((layer,index)=>'<div class="scene-object-row"><button class="target-row '+(layer.id===state.selectedLayerId?'selected':'')+'" data-layer="'+index+'"><span class="target-number">▧</span><span>'+escapeHtml(layer.name)+'</span></button><button class="delete-button scene-object-delete" data-remove-layer="'+index+'" aria-label="Delete '+escapeHtml(layer.name)+'" title="Delete object">×</button></div>').join('')||'<p class="admin-empty">No scene objects yet. Place an image from the Asset Library.</p>';
+  list.innerHTML=layers.map((layer,index)=>'<div class="scene-object-row"><button class="target-row '+(layer.id===state.selectedLayerId?'selected':'')+'" data-layer="'+index+'"><span class="target-number">▧</span><span>'+escapeHtml(layer.name)+'</span></button><button class="admin-quiet copy-layer-name" data-copy-layer="'+index+'" aria-label="Copy scene object name '+escapeHtml(layer.name)+'" title="Copy name">⧉</button><button class="delete-button scene-object-delete" data-remove-layer="'+index+'" aria-label="Delete '+escapeHtml(layer.name)+'" title="Delete object">×</button></div>').join('')||'<p class="admin-empty">No scene objects yet. Place an image from the Asset Library.</p>';
   list.querySelectorAll('[data-layer]').forEach(button=>button.addEventListener('click',()=>{state.selectedLayerId=layers[Number(button.dataset.layer)].id;state.selectedId=null;setRightPanelTab('scene');refreshLayers();refreshTargets();state.scene?.renderAreas();}));
+  list.querySelectorAll('[data-copy-layer]').forEach(button=>button.addEventListener('click',async event=>{event.stopPropagation();const layer=layers[Number(button.dataset.copyLayer)];if(!layer)return;try{await copyText(layer.name);button.title='Copied';}catch{button.title='Copy failed';}}));
   list.querySelectorAll('[data-remove-layer]').forEach(button=>button.addEventListener('click',()=>removeLayer(Number(button.dataset.removeLayer))));
   const selected=layers.find(layer=>layer.id===state.selectedLayerId);
   if(!selected){panel.innerHTML='';updateNoSelectionProperties();return;}
@@ -284,9 +307,9 @@ function refreshLayers(){
   panel.innerHTML='<p class="admin-kicker">SCENE OBJECT PROPERTIES</p><p class="admin-hint">'+(interactionId?'Editing the "'+escapeHtml(activeState)+'" preview state. Changes are stored only for this state.':'Editing the base layer transform.')+'</p><button id="make-hidden-object" class="admin-quiet full">＋ Create hidden object from this layer</button><label>X<input id="layer-x" type="number" value="'+(transform.x??0)+'"></label><label>Y<input id="layer-y" type="number" value="'+(transform.y??0)+'"></label><label>Scale X<input id="layer-sx" type="number" step="0.1" value="'+(transform.scaleX??1)+'"></label><label>Scale Y<input id="layer-sy" type="number" step="0.1" value="'+(transform.scaleY??1)+'"></label><label>Rotation (degrees)<input id="layer-rotation" type="number" value="'+((transform.rotation??0)*180/Math.PI)+'"></label><label class="check-label"><input id="layer-visible" type="checkbox" '+(transform.visible!==false?'checked':'')+'> Visible</label><label>Transition duration (ms)<input id="layer-duration" type="number" min="0" step="50" value="'+(transform.duration??selected.duration??420)+'"></label><p class="admin-hint">Layer order controls which scene object appears in front when objects overlap.</p><div class="section-row"><button id="layer-up" class="admin-quiet">Raise layer ↑</button><button id="layer-down" class="admin-quiet">Lower layer ↓</button></div>';
   panel.querySelector('#make-hidden-object').addEventListener('click',()=>createTargetFromLayer(selected));
   const setTransform=(key,value)=>{if(interactionId&&activeState){selected.stateOverrides??={};selected.stateOverrides[interactionId]??={};selected.stateOverrides[interactionId][activeState]??={};selected.stateOverrides[interactionId][activeState][key]=value;}else selected[key]=value;};
-  const bind=(id,key,convert=value=>Number(value))=>panel.querySelector('#'+id).addEventListener('change',event=>{snapshot();setTransform(key,convert(event.target.value));if(!interactionId)syncLinkedTarget(selected);startCanvas();refreshTargets();refreshLayers();});
+  const bind=(id,key,convert=value=>Number(value))=>panel.querySelector('#'+id).addEventListener('change',event=>{snapshot();setTransform(key,convert(event.target.value));if(!interactionId)syncLinkedTarget(selected);state.scene?.applyPreview();refreshTargets();refreshLayers();});
   bind('layer-x','x');bind('layer-y','y');bind('layer-sx','scaleX');bind('layer-sy','scaleY');bind('layer-rotation','rotation',value=>Number(value)*Math.PI/180);bind('layer-duration','duration');
-  panel.querySelector('#layer-visible').addEventListener('change',event=>{snapshot();setTransform('visible',event.target.checked);startCanvas();refreshLayers();});
+  panel.querySelector('#layer-visible').addEventListener('change',event=>{snapshot();setTransform('visible',event.target.checked);state.scene?.applyPreview();refreshLayers();});
   panel.querySelector('#layer-up').addEventListener('click',()=>moveLayer(layers.indexOf(selected),1));
   panel.querySelector('#layer-down').addEventListener('click',()=>moveLayer(layers.indexOf(selected),-1));
 }
@@ -294,9 +317,9 @@ function removeLayer(index){
   const layer=(currentPage().scene.layers??[])[index];if(!layer)return;
   if(!confirm('Delete this scene object and its linked hidden object? The uploaded asset will remain in the library.'))return;
   snapshot();currentPage().targets=currentPage().targets.filter(target=>target.layerId!==layer.id);currentPage().scene.layers=currentPage().scene.layers.filter(item=>item.id!==layer.id);
-  state.selectedLayerId=null;state.selectedId=null;startCanvas();refreshLayers();refreshTargets();
+  state.selectedLayerId=null;state.selectedId=null;state.scene?.syncLayers();refreshLayers();refreshTargets();
 }
-function moveLayer(index,delta){const layers=currentPage().scene.layers??[];const next=index+delta;if(next<0||next>=layers.length)return;snapshot();[layers[index],layers[next]]=[layers[next],layers[index]];layers.forEach((layer,i)=>layer.depth=i+1);refreshLayers();startCanvas();}
+function moveLayer(index,delta){const layers=currentPage().scene.layers??[];const next=index+delta;if(next<0||next>=layers.length)return;snapshot();[layers[index],layers[next]]=[layers[next],layers[index]];layers.forEach((layer,i)=>layer.depth=i+1);state.scene?.syncLayers();refreshLayers();}
 async function uploadAudio(event){const file=event.target.files[0];if(!file)return;if(file.size>12*1024*1024){alert('Audio must be 12 MB or smaller.');return;}const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});try{await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:file.type,originalName:file.name,...assetUploadContext('audio')})});await refreshAssets();}catch(error){alert(error.message);}}
 function refreshAudioAssets(){const list=root.querySelector('#audio-list');if(!list)return;list.innerHTML=state.assets.filter(a=>a.mimeType.startsWith('audio/')).map(a=>'<div class="target-row"><span>♫</span><span>'+escapeHtml(a.originalName)+'</span><button data-sound="'+escapeHtml(a.id)+'">Use</button><button class="asset-delete" data-delete-asset="'+escapeHtml(a.id)+'">Delete</button></div>').join('')||'<p class="admin-hint">No sound files uploaded yet.</p>';list.querySelectorAll('[data-sound]').forEach(button=>button.addEventListener('click',()=>{const target=currentPage().targets.find(t=>t.id===state.selectedId);if(!target){alert('Select an object first.');return;}snapshot();target.interaction??={id:target.id,kind:'toggle',initialState:'off',states:[{id:'off'},{id:'on'}],action:{type:'toggle_state'}};target.interaction.sound=state.assets.find(a=>a.id===button.dataset.sound)?.url;target.interaction.soundAssetId=button.dataset.sound;alert('Sound assigned to '+target.name+'. Save the draft to keep this change.');}));list.querySelectorAll('[data-delete-asset]').forEach(button=>button.addEventListener('click',()=>deleteAsset(button.dataset.deleteAsset)));}
 async function uploadFont(event){const file=event.target.files[0];if(!file)return;if(file.size>12*1024*1024){alert('Font must be 12 MB or smaller.');return;}const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file);});try{await adminRequest('/api/admin/assets',{method:'POST',body:JSON.stringify({data,mimeType:'font/woff2',originalName:file.name,...assetUploadContext('fonts')})});await refreshAssets();}catch(error){alert(error.message);}}

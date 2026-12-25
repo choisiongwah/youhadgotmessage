@@ -1,5 +1,5 @@
 export function renderPlayerShell(root, game, options = {}) {
-  const requiredTargets = game.page.targets.filter(target => target.required !== false);
+  const requiredTargets = game.page.targets.filter(target => target.required !== false && !target.interaction);
   root.innerHTML = `
     <div class="player">
       <header class="topbar">
@@ -32,7 +32,8 @@ export function renderPlayerShell(root, game, options = {}) {
   const progress = root.querySelector('#progress-label');
   const completion = root.querySelector('#completion');
   const finish = root.querySelector('#finish-screen');
-  const found = new Set(options.initialFoundIds ?? []);
+  const requiredIds = new Set(requiredTargets.map(target => target.id));
+  const found = new Set((options.initialFoundIds ?? []).filter(id => requiredIds.has(id)));
   let scene = null;
   let progressSavePromise = Promise.resolve();
   const dialog = root.querySelector('#interaction-dialog');
@@ -42,11 +43,11 @@ export function renderPlayerShell(root, game, options = {}) {
     const bounds = thumbnailBounds(target.hitArea);
     const scale = Math.min(38 / Math.max(1, bounds.width), 38 / Math.max(1, bounds.height));
     const pageScene = game.page.scene;
-    const layerAsset = pageScene.layers?.find(layer => layer.id === target.layerId)?.asset;
-    const exactAsset = target.id === 'brass-key' ? '/assets/target-brass-key.svg' : layerAsset;
-    const source = exactAsset ?? pageScene.asset;
-    const image = source ? 'background-image:url(' + escapeHtml(source) + ');background-size:' + (pageScene.width * scale) + 'px ' + (pageScene.height * scale) + 'px;background-position:' + (22 - bounds.centerX * scale) + 'px ' + (22 - bounds.centerY * scale) + 'px' : '';
-    return '<div class="target-chip" data-target="' + escapeHtml(target.id) + '"><span class="target-thumb" style="' + image + '" aria-hidden="true"></span><span>' + escapeHtml(target.name) + '</span></div>';
+    const layer = pageScene.layers?.find(item => item.id === target.layerId);
+    const thumbnail = layer?.asset
+      ? '<img class="target-thumb" src="' + escapeHtml(layer.asset) + '" alt="">'
+      : '<span class="target-thumb" style="' + (pageScene.asset ? 'background-image:url(' + escapeHtml(pageScene.asset) + ');background-size:' + (pageScene.width * scale) + 'px ' + (pageScene.height * scale) + 'px;background-position:' + (22 - bounds.centerX * scale) + 'px ' + (22 - bounds.centerY * scale) + 'px' : '') + '" aria-hidden="true"></span>';
+    return '<div class="target-chip" data-target="' + escapeHtml(target.id) + '">' + thumbnail + '<span>' + escapeHtml(target.name) + '</span></div>';
   }).join('');
 
   function updateProgress() {
@@ -59,7 +60,15 @@ export function renderPlayerShell(root, game, options = {}) {
   }
 
   updateProgress();
-  if (found.size === requiredTargets.length && requiredTargets.length > 0) completion.classList.remove('hidden');
+  if (found.size === requiredTargets.length) {
+    completion.classList.remove('hidden');
+    if (requiredTargets.length === 0 && options.onProgress) {
+      progressSavePromise = Promise.resolve(options.onProgress([], true)).catch(() => {
+        status.textContent = 'Progress could not be saved. Check your connection.';
+        throw new Error('Progress save failed');
+      });
+    }
+  }
   root.querySelector('#zoom-in').addEventListener('click', () => scene?.zoomBy(1.2));
   root.querySelector('#zoom-out').addEventListener('click', () => scene?.zoomBy(1 / 1.2));
   root.querySelector('#reset-view').addEventListener('click', () => scene?.resetView());
@@ -130,8 +139,8 @@ export function renderPlayerShell(root, game, options = {}) {
           if (!ok) content.querySelector('#safe-error').textContent = event.password.failureMessage ?? 'Incorrect code.';
         });
       } else if (event.type === 'blocked') status.textContent = event.message;
-      else if (event.type === 'changed') status.textContent = event.target.name + ' changed.';
-      else if (event.type === 'password-success') { status.textContent = 'Unlocked!'; dialog.classList.add('hidden'); }
+      else if (event.type === 'changed') { status.textContent = event.target.name + ' changed.'; options.onInteractionState?.({ ...sceneInstance.interactionStates }); }
+      else if (event.type === 'password-success') { status.textContent = 'Unlocked!'; dialog.classList.add('hidden'); options.onInteractionState?.({ ...sceneInstance.interactionStates }); }
     },
   };
 }

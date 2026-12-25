@@ -4,16 +4,20 @@ import Database from 'better-sqlite3';
 import { runMigrations } from '../src/database.js';
 import { createApp } from '../src/app.js';
 
-test('player routes load game, create/resume session, persist targets and complete page', async () => {
+test('player routes serve authored games, create/resume sessions, persist targets and complete pages', async () => {
   const db = new Database(':memory:');
   runMigrations(db);
+  const page = { id: 'test-page', title: 'Test page', targets: [{ id: 'apple', name: 'Apple', required: true }], completion: { action: { type: 'complete_game' } } };
+  db.prepare('INSERT INTO games (id,title,start_page_id,published_at) VALUES (?,?,?,CURRENT_TIMESTAMP)').run('test-game', 'Test game', page.id);
+  db.prepare('INSERT INTO game_pages (id,game_id,display_order,page_json) VALUES (?,?,?,?)').run(page.id, 'test-game', 1, JSON.stringify(page));
   const app = createApp({ config: { corsOrigin: 'http://localhost:5173' }, db });
   const server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
   try {
-    const gameResponse = await fetch(baseUrl + '/api/games/demo-hidden-room');
+    assert.equal((await fetch(baseUrl + '/api/games/demo-hidden-room')).status, 404);
+    const gameResponse = await fetch(baseUrl + '/api/games/test-game');
     assert.equal(gameResponse.status, 200);
     const game = await gameResponse.json();
     assert.equal(game.pages[0].id, game.start_page_id);

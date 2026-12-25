@@ -1,6 +1,6 @@
 # Runtime data and asset storage
 
-Runtime content is deliberately kept outside source control. The repository contains application code, migrations, documentation and source-controlled demo fixtures; it must not contain a developer's SQLite database or admin-uploaded game content.
+Runtime content is deliberately kept outside source control. The repository contains application code, migrations and documentation; it must not contain a developer's SQLite database or admin-uploaded game content.
 
 ## Default local layout
 
@@ -40,4 +40,4 @@ Existing assets stored directly in the configured asset directory remain availab
 
 ## Source-controlled content
 
-Demo fixtures, application code and SQL migrations remain in Git. Admin-created drafts, SQLite databases, uploaded binaries and generated runtime content do not. Do not place user-authored game assets under source-controlled application or public asset directories.
+Application code and SQL migrations remain in Git. Admin-created drafts, SQLite databases, uploaded binaries and generated runtime content do not. Do not place user-authored game assets under source-controlled application or public asset directories.

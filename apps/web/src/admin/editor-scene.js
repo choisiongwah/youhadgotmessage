@@ -2,30 +2,22 @@ import Phaser from 'phaser';
 import { createInteractionState, isObjectVisible } from '@yhm/shared';
 
 export class EditorScene extends Phaser.Scene {
-  constructor({ draft, onSelect, onChange, onSelectLayer=()=>{}, onLayerChange=()=>{}, onZoomChange=()=>{}, getTool, getSelectedId, getSelectedLayerId=()=>null, getPreviewStates=()=>({}), getPreviewLighting=()=> 'day', getPreviewInteractionId=()=>null }) {
+  constructor({ draft, onSelect, onChange, onSelectLayer=()=>{}, onLayerChange=()=>{}, onZoomChange=()=>{}, getTool, getSelectedId, getSelectedLayerId=()=>null, getEditMode=()=> 'scene', getPreviewStates=()=>({}), getPreviewInteractionId=()=>null }) {
     super('EditorScene');
-    Object.assign(this,{draft,onSelect,onChange,onSelectLayer,onLayerChange,onZoomChange,getTool,getSelectedId,getSelectedLayerId,getPreviewStates,getPreviewLighting,getPreviewInteractionId});
+    Object.assign(this,{draft,onSelect,onChange,onSelectLayer,onLayerChange,onZoomChange,getTool,getSelectedId,getSelectedLayerId,getEditMode,getPreviewStates,getPreviewInteractionId});
     this.layerObjects=new Map();this.drag=null;this.graphics=null;this.vertices=[];
     this.interactionStates=createInteractionState((draft.pages[0].targets??[]).filter(t=>t.interaction).map(t=>t.interaction));
   }
   preload(){
     const scene=this.draft.pages[0].scene;
     if(scene.asset)this.load.image('editor-background',scene.asset);
-    (scene.layers??[]).forEach((layer,i)=>{if(layer.asset){if(layer.animation)this.load.spritesheet('editor-layer-'+i,layer.asset,{frameWidth:layer.animation.frameWidth,frameHeight:layer.animation.frameHeight});else this.load.image('editor-layer-'+i,layer.asset);}});
+    (scene.layers??[]).forEach(layer=>{if(layer.asset){const key=layerTextureKey(layer.id);if(layer.animation)this.load.spritesheet(key,layer.asset,{frameWidth:layer.animation.frameWidth,frameHeight:layer.animation.frameHeight});else this.load.image(key,layer.asset);}});
   }
   create(){
     this.graphics=this.add.graphics().setDepth(100000);
     const scene=this.draft.pages[0].scene;
     if(this.textures.exists('editor-background'))this.add.image(0,0,'editor-background').setOrigin(0).setDisplaySize(scene.width,scene.height).setDepth(0);
-    (scene.layers??[]).forEach((layer,i)=>{
-      if(!this.textures.exists('editor-layer-'+i))return;
-      const object=layer.animation?this.add.sprite(layer.x??0,layer.y??0,'editor-layer-'+i,0).setOrigin(0).setDepth(layer.depth??i+1):this.add.image(layer.x??0,layer.y??0,'editor-layer-'+i).setOrigin(0).setDepth(layer.depth??i+1);
-      object.setScale(layer.scaleX??1,layer.scaleY??1).setRotation(layer.rotation??0).setVisible(layer.visible!==false);
-      if(layer.animation){const key='editor-layer-animation-'+i;if(!this.anims.exists(key))this.anims.create({key,frames:this.anims.generateFrameNumbers('editor-layer-'+i),frameRate:layer.animation.frameRate??8,repeat:layer.animation.repeat??-1});object.play(key);}
-      this.layerObjects.set(layer.id,object);
-    });
-    this.createDemoArtwork();
-    this.previewOverlay=this.add.rectangle(scene.width/2,scene.height/2,scene.width,scene.height,0x101827,1).setOrigin(.5).setDepth(99999);
+    this.syncLayers();
     this.applyPreview();
     this.input.on('pointerdown',p=>this.pointerDown(p));
     this.input.on('pointermove',p=>this.pointerMove(p));
@@ -35,19 +27,30 @@ export class EditorScene extends Phaser.Scene {
     this.onZoomChange(this.cameras.main.zoom);
     this.renderAreas();
   }
-  createDemoArtwork(){
-    if(this.draft.id!=='demo-hidden-room')return;
-    const left=this.add.container(600,475).setDepth(42),lg=this.add.graphics();
-    lg.fillStyle(0x986b4d,1);lg.fillRoundedRect(0,0,125,175,12);lg.lineStyle(9,0x704b36,1);lg.strokeRoundedRect(0,0,125,175,12);lg.lineStyle(5,0xd0aa79,.8);lg.strokeRect(13,14,99,145);lg.fillStyle(0xe2c18a,1);lg.fillCircle(104,88,7);left.add(lg);
-    const right=this.add.container(850,475).setDepth(42),rg=this.add.graphics();
-    rg.fillStyle(0x986b4d,1);rg.fillRoundedRect(-125,0,125,175,12);rg.lineStyle(9,0x704b36,1);rg.strokeRoundedRect(-125,0,125,175,12);rg.lineStyle(5,0xd0aa79,.8);rg.strokeRect(-112,14,99,145);rg.fillStyle(0xe2c18a,1);rg.fillCircle(-104,88,7);right.add(rg);
-    const key=this.add.container(725,555).setDepth(44),kg=this.add.graphics();kg.lineStyle(12,0xe5bd58,1);kg.strokeCircle(0,0,19);kg.lineBetween(18,0,72,0);kg.lineBetween(54,0,54,17);kg.lineBetween(68,0,68,13);key.add(kg);
-    const drawer=this.add.container(405,780).setDepth(46),dg=this.add.graphics();dg.fillStyle(0xa97856,1);dg.fillRect(0,0,150,48);dg.lineStyle(7,0x765139,1);dg.strokeRect(0,0,150,48);dg.fillStyle(0xe0c28b,1);dg.fillRoundedRect(65,17,20,9,4);drawer.add(dg);
-    const letter=this.add.container(470,835).setDepth(45),ng=this.add.graphics();ng.fillStyle(0xf4e5c6,1);ng.fillRect(0,0,105,75);ng.lineStyle(4,0xb79b70,1);ng.strokeRect(0,0,105,75);ng.lineStyle(3,0x8c7659,1);ng.lineBetween(14,20,90,20);ng.lineBetween(14,34,85,34);ng.lineBetween(14,48,70,48);letter.add(ng);
-    const token=this.add.container(770,900).setDepth(48),tg=this.add.graphics();tg.fillStyle(0xf0ca69,1);tg.fillPoints([{x:0,y:-28},{x:9,y:-9},{x:29,y:0},{x:9,y:9},{x:0,y:29},{x:-9,y:9},{x:-29,y:0},{x:-9,y:-9}],true);tg.lineStyle(5,0x9e773a,1);tg.strokeCircle(0,0,23);token.add(tg);
-    this.demoArtwork={left,right,key,drawer,letter,token};
+  setPreview(states){this.previewStates=states??{};this.applyPreview(true);this.renderAreas();}
+  syncLayers(){
+    const token=this.layerSyncToken=(this.layerSyncToken??0)+1;
+    const layers=this.draft.pages[0].scene.layers??[],ids=new Set(layers.map(layer=>layer.id));
+    for(const [id,object] of this.layerObjects)if(!ids.has(id)){object.destroy();this.layerObjects.delete(id);}
+    const addAvailable=()=>{
+      if(token!==this.layerSyncToken)return;
+      const currentLayers=this.draft.pages[0].scene.layers??[];
+      currentLayers.forEach((layer,index)=>{
+        if(!layer.asset||this.layerObjects.has(layer.id))return;
+        const texture=layerTextureKey(layer.id);if(!this.textures.exists(texture))return;
+        const object=layer.animation?this.add.sprite(layer.x??0,layer.y??0,texture,0).setOrigin(0).setDepth(layer.depth??index+1):this.add.image(layer.x??0,layer.y??0,texture).setOrigin(0).setDepth(layer.depth??index+1);
+        if(layer.animation){const animationKey='editor-layer-animation-'+texture;if(!this.anims.exists(animationKey))this.anims.create({key:animationKey,frames:this.anims.generateFrameNumbers(texture),frameRate:layer.animation.frameRate??8,repeat:layer.animation.repeat??-1});object.play(animationKey);}
+        this.layerObjects.set(layer.id,object);
+      });
+      currentLayers.forEach((layer,index)=>{const object=this.layerObjects.get(layer.id);if(object)object.setDepth(layer.depth??index+1);});
+      this.applyPreview();
+    };
+    const missing=layers.filter(layer=>layer.asset&&!this.layerObjects.has(layer.id)&&!this.textures.exists(layerTextureKey(layer.id)));
+    if(!missing.length){addAvailable();return;}
+    for(const layer of missing){const texture=layerTextureKey(layer.id);if(layer.animation)this.load.spritesheet(texture,layer.asset,{frameWidth:layer.animation.frameWidth,frameHeight:layer.animation.frameHeight});else this.load.image(texture,layer.asset);}
+    this.load.once(Phaser.Loader.Events.COMPLETE,addAvailable);
+    this.load.start();
   }
-  setPreview(states,lighting){this.previewStates=states??{};this.previewLighting=lighting??'day';this.applyPreview(true);this.renderAreas();}
   zoomBy(factor){
     if(!this.cameras?.main)return;
     const camera=this.cameras.main,center=camera.getWorldPoint(camera.x+camera.width/2,camera.y+camera.height/2);
@@ -69,15 +72,31 @@ export class EditorScene extends Phaser.Scene {
     const stateChanged=Object.entries(states).some(([id,value])=>this.previewStateSnapshot?.[id]!==value);
     this.previewStateSnapshot=states;
     for(const layer of this.draft.pages[0].scene.layers??[]){const object=this.layerObjects.get(layer.id);if(!object)continue;let transform={};for(const [interactionId,stateId] of Object.entries(states))Object.assign(transform,layer.stateOverrides?.[interactionId]?.[stateId]??{});const x=transform.x??layer.x??0,y=transform.y??layer.y??0,sx=transform.scaleX??layer.scaleX??1,sy=transform.scaleY??layer.scaleY??1,rotation=transform.rotation??layer.rotation??0;if(animate&&stateChanged){this.tweens.killTweensOf(object);this.tweens.add({targets:object,x,y,scaleX:sx,scaleY:sy,angle:rotation*180/Math.PI,duration:transform.duration??layer.duration??420,ease:transform.ease??'Cubic.easeInOut'});}else object.setPosition(x,y).setScale(sx,sy).setRotation(rotation);object.setVisible((transform.visible??layer.visible)!==false);}
-    const open=states.cupboard==='open',drawerOpen=states.drawer==='open',safeOpen=states.safe==='unlocked';
-    if(this.demoArtwork){const leftAngle=open?-72:0,rightAngle=open?72:0,drawerY=drawerOpen?835:780;const cupboardTransition=this.draft.pages[0].targets.find(target=>target.id==='cupboard')?.interaction?.transition??{duration:420,ease:'Cubic.easeInOut'},drawerTransition=this.draft.pages[0].targets.find(target=>target.id==='drawer')?.interaction?.transition??{duration:300,ease:'Cubic.easeOut'};if(animate&&stateChanged){for(const object of [this.demoArtwork.left,this.demoArtwork.right,this.demoArtwork.drawer])this.tweens.killTweensOf(object);this.tweens.add({targets:this.demoArtwork.left,angle:leftAngle,duration:cupboardTransition.duration??420,ease:cupboardTransition.ease??'Cubic.easeInOut'});this.tweens.add({targets:this.demoArtwork.right,angle:rightAngle,duration:cupboardTransition.duration??420,ease:cupboardTransition.ease??'Cubic.easeInOut'});this.tweens.add({targets:this.demoArtwork.drawer,y:drawerY,duration:drawerTransition.duration??300,ease:drawerTransition.ease??'Cubic.easeOut'});}else{this.demoArtwork.left.setAngle(leftAngle);this.demoArtwork.right.setAngle(rightAngle);this.demoArtwork.drawer.setY(drawerY);}this.demoArtwork.key.setVisible(open);this.demoArtwork.letter.setVisible(drawerOpen);this.demoArtwork.token.setVisible(safeOpen);}
-    const night=(this.previewLighting??this.getPreviewLighting())==='night'||states['day-night']==='night';if(animate&&stateChanged&&this.previewOverlay)this.tweens.add({targets:this.previewOverlay,alpha:night?.34:0,duration:220});else this.previewOverlay?.setAlpha(night?.34:0);
   }
   pointerDown(pointer){
     const point={x:pointer.worldX,y:pointer.worldY},tool=this.getTool();
     if(tool==='polygon'){this.vertices.push(point);this.renderAreas();return;}
     if(tool!=='select'){this.drag={start:point,current:point,tool};return;}
     const layers=this.draft.pages[0].scene.layers??[];
+    const selectTargetAtPoint=()=>{
+      const selected=this.draft.pages[0].targets.find(t=>t.id===this.getSelectedId());
+      if(selected){
+        const vertex=selected.hitArea.type==='polygon'?nearVertex(selected.hitArea,point):null;
+        const handle=resizeHandle(selected.hitArea,point);
+        if(vertex!==null){this.drag={kind:'target',mode:'vertex',start:point,current:point,targetId:selected.id,vertex,original:structuredClone(selected.hitArea)};return true;}
+        if(handle){this.drag={kind:'target',mode:'resize',handle,start:point,current:point,targetId:selected.id,original:structuredClone(selected.hitArea)};return true;}
+        if(hit(selected.hitArea,point)){this.drag={kind:'target',mode:'move',start:point,current:point,targetId:selected.id,original:structuredClone(selected.hitArea)};return true;}
+      }
+      const target=this.draft.pages[0].targets.filter(t=>hit(t.hitArea,point)).sort((a,b)=>distanceToAreaCenter(a.hitArea,point)-distanceToAreaCenter(b.hitArea,point))[0];
+      if(!target)return false;
+      this.onSelect(target.id);this.drag={kind:'target',mode:'move',start:point,current:point,targetId:target.id,original:structuredClone(target.hitArea)};return true;
+    };
+    if(this.getEditMode()==='hidden'){
+      if(selectTargetAtPoint())return;
+      this.onSelect(null);this.onSelectLayer(null);
+      this.drag={kind:'pan',start:point,current:point,screenX:pointer.x,screenY:pointer.y,scrollX:this.cameras.main.scrollX,scrollY:this.cameras.main.scrollY};
+      return;
+    }
     const selectedLayer=layers.find(l=>l.id===this.getSelectedLayerId());
     const selectedObject=selectedLayer&&this.layerObjects.get(selectedLayer.id);
     if(selectedLayer&&selectedObject){
@@ -87,16 +106,7 @@ export class EditorScene extends Phaser.Scene {
     }
     const layer=[...layers].reverse().find(l=>l.visible!==false&&this.layerObjects.get(l.id)?.getBounds().contains(point.x,point.y));
     if(layer){this.onSelectLayer(layer.id);this.drag={kind:'layer',mode:'move',start:point,current:point,layerId:layer.id,original:{x:this.layerObjects.get(layer.id).x,y:this.layerObjects.get(layer.id).y}};return;}
-    const selected=this.draft.pages[0].targets.find(t=>t.id===this.getSelectedId());
-    if(selected){
-      const vertex=selected.hitArea.type==='polygon'?nearVertex(selected.hitArea,point):null;
-      const handle=resizeHandle(selected.hitArea,point);
-      if(vertex!==null){this.drag={kind:'target',mode:'vertex',start:point,current:point,targetId:selected.id,vertex,original:structuredClone(selected.hitArea)};return;}
-      if(handle){this.drag={kind:'target',mode:'resize',handle,start:point,current:point,targetId:selected.id,original:structuredClone(selected.hitArea)};return;}
-      if(hit(selected.hitArea,point)){this.drag={kind:'target',mode:'move',start:point,current:point,targetId:selected.id,original:structuredClone(selected.hitArea)};return;}
-    }
-    const target=this.draft.pages[0].targets.filter(t=>hit(t.hitArea,point)).sort((a,b)=>distanceToAreaCenter(a.hitArea,point)-distanceToAreaCenter(b.hitArea,point))[0];
-    if(target){this.onSelect(target.id);this.drag={kind:'target',mode:'move',start:point,current:point,targetId:target.id,original:structuredClone(target.hitArea)};return;}
+    if(selectTargetAtPoint())return;
     this.onSelect(null);this.onSelectLayer(null);
     this.drag={kind:'pan',start:point,current:point,screenX:pointer.x,screenY:pointer.y,scrollX:this.cameras.main.scrollX,scrollY:this.cameras.main.scrollY};
   }
@@ -150,11 +160,12 @@ export class EditorScene extends Phaser.Scene {
     if(!this.graphics)return;const g=this.graphics;g.clear();
     const selectedLayer=this.draft.pages[0].scene.layers.find(l=>l.id===this.getSelectedLayerId());
     if(selectedLayer){const obj=this.layerObjects.get(selectedLayer.id);if(obj&&selectedLayer.visible!==false){const b=obj.getBounds();drawSelectionBox(g,b,0x72b7ff);}}
+    const hiddenMode=this.getEditMode()==='hidden';
     for(const target of this.draft.pages[0].targets){
       const selected=target.id===this.getSelectedId();
-      const visible=isObjectVisible(target,{states:this.previewStateSnapshot??this.interactionStates,foundObjectIds:[]});
-      g.lineStyle(selected?1:0.75,selected?0xffd166:0x38b99a,selected?1:visible?.38:.12);
-      g.fillStyle(selected?0xffb44a:0x40c8a4,selected?.2:visible?.035:.012);drawArea(g,target.hitArea);
+      const visible=hiddenMode||isObjectVisible(target,{states:this.previewStateSnapshot??this.interactionStates,foundObjectIds:[]});
+      g.lineStyle(selected?1.5:hiddenMode?1.1:0.75,selected?0xffd166:0x38b99a,selected?1:visible?1:.25);
+      g.fillStyle(selected?0xffb44a:0x40c8a4,selected?.2:hiddenMode?.1:visible?.035:.012);drawArea(g,target.hitArea);
       if(selected){
         const b=areaBounds(target.hitArea);for(const p of Object.values(handles(b)))drawHandle(g,p.x,p.y,0xffd166);
         if(target.hitArea.type==='polygon')for(const p of target.hitArea.points)drawHandle(g,p.x,p.y,0xfff0b3);
@@ -170,6 +181,7 @@ export class EditorScene extends Phaser.Scene {
     if(this.vertices.length){g.lineStyle(2,0xffb44a,1);g.beginPath();g.moveTo(this.vertices[0].x,this.vertices[0].y);for(const p of this.vertices.slice(1))g.lineTo(p.x,p.y);g.strokePath();for(const p of this.vertices)drawHandle(g,p.x,p.y,0xffb44a);}
   }
 }
+function layerTextureKey(id){return 'editor-layer-'+String(id).replace(/[^a-zA-Z0-9_-]/g,'_');}
 function distanceToAreaCenter(a,p){const b=areaBounds(a);return Math.hypot((b.left+b.right)/2-p.x,(b.top+b.bottom)/2-p.y);}
 function areaBounds(a){if(a.type==='rectangle')return{left:a.x,top:a.y,right:a.x+a.width,bottom:a.y+a.height};if(a.type==='ellipse')return{left:a.x-a.radiusX,top:a.y-a.radiusY,right:a.x+a.radiusX,bottom:a.y+a.radiusY};const xs=a.points.map(p=>p.x),ys=a.points.map(p=>p.y);return{left:Math.min(...xs),top:Math.min(...ys),right:Math.max(...xs),bottom:Math.max(...ys)};}
 function hit(a,p){if(a.type==='rectangle')return p.x>=a.x&&p.x<=a.x+a.width&&p.y>=a.y&&p.y<=a.y+a.height;if(a.type==='ellipse')return((p.x-a.x)/a.radiusX)**2+((p.y-a.y)/a.radiusY)**2<=1;let inside=false;for(let i=0,j=a.points.length-1;i<a.points.length;j=i++){const x=a.points[i],y=a.points[j];if((x.y>p.y)!==(y.y>p.y)&&p.x<(y.x-x.x)*(p.y-x.y)/(y.y-x.y)+x.x)inside=!inside;}return inside;}
