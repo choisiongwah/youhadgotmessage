@@ -133,6 +133,72 @@ function syncLinkedTarget(layer){
   target.hitArea={type:'rectangle',x:layer.x??0,y:layer.y??0,width:Math.max(12,(layer.width??96)*(layer.scaleX??1)),height:Math.max(12,(layer.height??96)*(layer.scaleY??1))};
 }
 
+function interactionStatesFor(target){
+  const interaction=target?.interaction;
+  if(interaction?.kind==='password')return [...new Set([interaction.initialState??'locked',interaction.password?.successState??'unlocked'])];
+  return [...new Set((interaction?.states??[]).map(item=>item.id).filter(Boolean))];
+}
+
+function bindConditionFields({prefix,owner,key,enabled}){
+  const typeSelect=root.querySelector('#'+prefix+'-condition');
+  const objectSelect=root.querySelector('#'+prefix+'-object');
+  const valueSelect=root.querySelector('#'+prefix+'-value');
+  const stateRow=root.querySelector('#'+prefix+'-state-row');
+  if(!typeSelect||!objectSelect||!valueSelect||!stateRow)return;
+  typeSelect.disabled=!enabled;
+  const existing=owner?.[key]??null;
+  typeSelect.value=existing?.type??'';
+
+  const candidates=()=>{
+    if(typeSelect.value==='object_found')return currentPage().targets.filter(item=>item.required!==false&&!item.interaction);
+    if(typeSelect.value==='state_is')return currentPage().targets.filter(item=>interactionStatesFor(item).length>0);
+    return currentPage().targets.filter(item=>(item.required!==false&&!item.interaction)||interactionStatesFor(item).length>0);
+  };
+  const renderObjects=()=>{
+    const options=candidates();
+    objectSelect.innerHTML='<option value="">Select an object</option>'+options.map(item=>'<option value="'+escapeHtml(item.id)+'">'+escapeHtml(item.name)+'</option>').join('');
+    objectSelect.disabled=!enabled;
+    if(options.some(item=>item.id===existing?.objectId))objectSelect.value=existing.objectId;
+  };
+  const renderStates=()=>{
+    const isStateCondition=typeSelect.value==='state_is';
+    stateRow.hidden=!isStateCondition;
+    const selected=candidates().find(item=>item.id===objectSelect.value);
+    const states=selected?interactionStatesFor(selected):[];
+    valueSelect.innerHTML='<option value="">Select a state</option>'+states.map(id=>'<option value="'+escapeHtml(id)+'">'+escapeHtml(id)+'</option>').join('');
+    valueSelect.disabled=!enabled||!isStateCondition||!selected;
+    if(states.includes(existing?.value))valueSelect.value=existing.value;
+    else if(selected&&states.includes(selected.interaction?.initialState))valueSelect.value=selected.interaction.initialState;
+    else if(selected&&states.length)valueSelect.value=states[0];
+  };
+  const save=()=>{
+    if(!enabled||!owner)return;
+    const type=typeSelect.value;
+    const selected=candidates().find(item=>item.id===objectSelect.value);
+    let next=null;
+    if(type&&selected){
+      if(type==='object_found')next={type,objectId:selected.id};
+      else if(type==='state_is'&&valueSelect.value)next={type,objectId:selected.id,value:valueSelect.value};
+    }
+    if(JSON.stringify(owner[key]??null)===JSON.stringify(next))return;
+    snapshot();
+    if(next)owner[key]=next;else delete owner[key];
+  };
+  renderObjects();renderStates();
+  typeSelect.addEventListener('change',()=>{renderObjects();renderStates();save();});
+  objectSelect.addEventListener('change',()=>{
+    if(enabled&&!typeSelect.value&&objectSelect.value){
+      const selectedId=objectSelect.value;
+      const selected=currentPage().targets.find(item=>item.id===selectedId);
+      typeSelect.value=selected&&interactionStatesFor(selected).length?'state_is':'object_found';
+      renderObjects();
+      objectSelect.value=selectedId;
+    }
+    renderStates();save();
+  });
+  valueSelect.addEventListener('change',save);
+}
+
 function refreshPreviewControls(){
   const objectSelect=root.querySelector('#preview-interaction'),stateSelect=root.querySelector('#preview-state');
   if(!objectSelect||!stateSelect)return;
@@ -218,19 +284,10 @@ function refreshTargets(){
   };
   panel.querySelector('#interaction-kind').addEventListener('change',()=>{snapshot();const type=panel.querySelector('#interaction-kind').value;target.interaction=type?{id:target.id,kind:type}:null;renderFields();refreshTargets();});
   if(displayKind)renderFields();
-  fields.insertAdjacentHTML('beforeend','<div class="admin-divider"></div><p class="admin-kicker">INTERACTION CONDITION</p><label>Allow interaction when<select id="interaction-condition"><option value="">Always</option><option value="object_found">An object has been found</option><option value="state_is">Another object is in a state</option></select></label><label>Object ID<input id="condition-object" placeholder="e.g. brass-key"></label><label>Required state (state_is only)<input id="condition-value" placeholder="e.g. open"></label>');
-  const condition=target.interaction?.condition??null;
-  panel.querySelector('#interaction-condition').value=condition?.type??'';
-  panel.querySelector('#condition-object').value=condition?.objectId??'';
-  panel.querySelector('#condition-value').value=condition?.value??'';
-  const saveCondition=()=>{if(!target.interaction){alert('Choose an interaction type first.');return;}const type=panel.querySelector('#interaction-condition').value;const objectId=panel.querySelector('#condition-object').value.trim();const value=panel.querySelector('#condition-value').value.trim();snapshot();if(!type)delete target.interaction.condition;else if(objectId)target.interaction.condition=type==='object_found'?{type,objectId}:{type,objectId,value};};
-  ['#interaction-condition','#condition-object','#condition-value'].forEach(selector=>panel.querySelector(selector).addEventListener('change',saveCondition));
-  panel.insertAdjacentHTML('beforeend','<div class="admin-divider"></div><p class="admin-kicker">VISIBILITY CONDITION</p><label>Show object when<select id="visibility-condition"><option value="">Always visible</option><option value="object_found">An object has been found</option><option value="state_is">Another object is in a state</option></select></label><label>Object ID<input id="visibility-object" placeholder="e.g. drawer"></label><label>Required state<input id="visibility-value" placeholder="e.g. open"></label>');
-  panel.querySelector('#visibility-condition').value=target.visibleWhen?.type??'';
-  panel.querySelector('#visibility-object').value=target.visibleWhen?.objectId??'';
-  panel.querySelector('#visibility-value').value=target.visibleWhen?.value??'';
-  const saveVisibility=()=>{const type=panel.querySelector('#visibility-condition').value;const objectId=panel.querySelector('#visibility-object').value.trim();const value=panel.querySelector('#visibility-value').value.trim();snapshot();if(!type)delete target.visibleWhen;else if(objectId)target.visibleWhen=type==='object_found'?{type,objectId}:{type,objectId,value};};
-  ['#visibility-condition','#visibility-object','#visibility-value'].forEach(selector=>panel.querySelector(selector).addEventListener('change',saveVisibility));
+  fields.insertAdjacentHTML('beforeend','<div class="admin-divider"></div><p class="admin-kicker">INTERACTION CONDITION</p><label>Allow interaction when<select id="condition-condition"><option value="">Always</option><option value="object_found">An object has been found</option><option value="state_is">Another object is in a state</option></select></label><label>Object<select id="condition-object"><option value="">Select an object</option></select></label><label id="condition-state-row">Required state<select id="condition-value"><option value="">Select a state</option></select></label>');
+  bindConditionFields({prefix:'condition',owner:target.interaction,key:'condition',enabled:Boolean(target.interaction)});
+  panel.insertAdjacentHTML('beforeend','<div class="admin-divider"></div><p class="admin-kicker">VISIBILITY CONDITION</p><label>Show object when<select id="visibility-condition"><option value="">Always visible</option><option value="object_found">An object has been found</option><option value="state_is">Another object is in a state</option></select></label><label>Object<select id="visibility-object"><option value="">Select an object</option></select></label><label id="visibility-state-row">Required state<select id="visibility-value"><option value="">Select a state</option></select></label>');
+  bindConditionFields({prefix:'visibility',owner:target,key:'visibleWhen',enabled:true});
   panel.querySelector('#target-name').addEventListener('change',e=>{snapshot();target.name=e.target.value;refreshTargets();});
   panel.querySelector('#target-required').addEventListener('change',e=>{snapshot();target.required=e.target.checked;});
   panel.querySelector('#delete-target').addEventListener('click',()=>{snapshot();const linked=currentPage().scene.layers?.find(layer=>layer.id===target.layerId);if(linked?.targetId===target.id)delete linked.targetId;currentPage().targets=currentPage().targets.filter(t=>t.id!==target.id);state.selectedId=null;refreshTargets();state.scene?.renderAreas();});
