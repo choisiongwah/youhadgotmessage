@@ -56,6 +56,7 @@ export function validateEditorDraft(config) {
     if (!Array.isArray(page.targets)) errors.push('Targets must be a list.');
     for (const layer of page.scene?.layers ?? []) {
       if (!layer.id || !layer.asset) errors.push('Each scene layer needs an ID and asset.');
+      if (layer.draggable !== undefined && typeof layer.draggable !== 'boolean') errors.push('Scene object draggable must be true or false.');
       if (!Number.isFinite(layer.x ?? 0) || !Number.isFinite(layer.y ?? 0) || !Number.isFinite(layer.depth ?? 0)) errors.push('Scene layer position and depth must be numeric.');
       if (layer.animation && (!(layer.animation.frameWidth > 0) || !(layer.animation.frameHeight > 0) || !(layer.animation.frameRate > 0) || !Number.isInteger(layer.animation.frameCount) || layer.animation.frameCount < 1)) errors.push('Spritesheet layers need positive frame dimensions and frame rate, and a positive whole frame count.');
       if (layer.animation?.loop !== undefined && typeof layer.animation.loop !== 'boolean') errors.push('Spritesheet loop must be true or false.');
@@ -76,6 +77,12 @@ export function validateEditorDraft(config) {
       if (!target.id || targetIds.has(target.id) || !target.name?.trim()) errors.push('Every target needs a unique ID and name.');
       targetIds.add(target.id);
       const interaction = target.interaction;
+      if(target.dropTarget){
+        if(interaction)errors.push('Drop targets cannot also have another interaction.');
+        if(target.required!==false)errors.push('Drop targets must be optional for page completion.');
+        if(!Array.isArray(target.dropTarget.acceptsLayerIds)||target.dropTarget.acceptsLayerIds.some(id=>!page.scene?.layers?.some(layer=>layer.id===id&&layer.draggable)))errors.push('Drop targets must accept existing draggable scene objects.');
+        if(typeof (target.dropTarget.initialState??'waiting')!=='string'||typeof (target.dropTarget.successState??'placed')!=='string'||(target.dropTarget.initialState??'waiting')===(target.dropTarget.successState??'placed'))errors.push('Drop targets need distinct initial and successful states.');
+      }
       if (interaction) {
         if (!['container','toggle','inspect','password'].includes(interaction.kind)) errors.push('Unsupported interaction type for '+target.name+'.');
         if (!interaction.id) errors.push('Interactive objects need a stable interaction ID.');

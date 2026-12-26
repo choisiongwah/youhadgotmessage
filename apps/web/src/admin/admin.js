@@ -147,6 +147,7 @@ function syncLinkedTarget(layer){
 function interactionStatesFor(target){
   const interaction=target?.interaction;
   if(interaction?.kind==='password')return [...new Set([interaction.initialState??'locked',interaction.password?.successState??'unlocked'])];
+  if(target?.dropTarget)return [...new Set([target.dropTarget.initialState??'waiting',target.dropTarget.successState??'placed'])];
   return [...new Set((interaction?.states??[]).map(item=>item.id).filter(Boolean))];
 }
 
@@ -179,7 +180,7 @@ function bindConditionFields({prefix,owner,key,enabled}){
     valueSelect.innerHTML='<option value="">Select a state</option>'+states.map(id=>'<option value="'+escapeHtml(id)+'">'+escapeHtml(id)+'</option>').join('');
     valueSelect.disabled=!enabled||!isStateCondition||!selected;
     if(states.includes(existing?.value))valueSelect.value=existing.value;
-    else if(selected&&states.includes(selected.interaction?.initialState))valueSelect.value=selected.interaction.initialState;
+    else if(selected&&states.includes(selected.interaction?.initialState??selected.dropTarget?.initialState))valueSelect.value=selected.interaction?.initialState??selected.dropTarget.initialState;
     else if(selected&&states.length)valueSelect.value=states[0];
   };
   const save=()=>{
@@ -213,15 +214,17 @@ function bindConditionFields({prefix,owner,key,enabled}){
 function refreshPreviewControls(){
   const objectSelect=root.querySelector('#preview-interaction'),stateSelect=root.querySelector('#preview-state');
   if(!objectSelect||!stateSelect)return;
-  const options=currentPage().targets.filter(t=>t.interaction?.states?.length===2||t.interaction?.kind==='password');
+  const options=currentPage().targets.filter(t=>t.interaction?.states?.length===2||t.interaction?.kind==='password'||t.dropTarget);
+  const stateId=target=>target.interaction?.id??target.id;
+  const statesFor=target=>target.dropTarget?interactionStatesFor(target).map(id=>({id})):target.interaction.kind==='password'?[{id:target.interaction.initialState??'locked'},{id:target.interaction.password?.successState??'unlocked'}]:target.interaction.states;
   if(!options.length){objectSelect.innerHTML='<option value="">No stateful objects</option>';stateSelect.innerHTML='<option value="">—</option>';objectSelect.disabled=true;stateSelect.disabled=true;state.previewInteractionId=null;}
   else{
     objectSelect.disabled=false;
-    if(state.previewInteractionId!=='__base__'&&!options.some(t=>t.interaction.id===state.previewInteractionId))state.previewInteractionId=(currentPage().targets.find(t=>t.id===state.selectedId&&t.interaction?.states?.length===2)?.interaction.id??options[0].interaction.id);
-    objectSelect.innerHTML='<option value="__base__">Base scene</option>'+options.map(t=>'<option value="'+escapeHtml(t.interaction.id)+'">'+escapeHtml(t.name)+'</option>').join('');objectSelect.value=state.previewInteractionId??'__base__';
-    const target=options.find(t=>t.interaction.id===state.previewInteractionId);
+    if(state.previewInteractionId!=='__base__'&&!options.some(t=>stateId(t)===state.previewInteractionId)){const selected=currentPage().targets.find(t=>t.id===state.selectedId&&interactionStatesFor(t).length);state.previewInteractionId=selected?stateId(selected):stateId(options[0]);}
+    objectSelect.innerHTML='<option value="__base__">Base scene</option>'+options.map(t=>'<option value="'+escapeHtml(stateId(t))+'">'+escapeHtml(t.name)+'</option>').join('');objectSelect.value=state.previewInteractionId??'__base__';
+    const target=options.find(t=>stateId(t)===state.previewInteractionId);
     if(!target){stateSelect.disabled=true;stateSelect.innerHTML='<option value="">—</option>';}
-    else{stateSelect.disabled=false;const states=target.interaction.kind==='password'?[{id:target.interaction.initialState??'locked'},{id:target.interaction.password?.successState??'unlocked'}]:target.interaction.states;state.previewStates[state.previewInteractionId]??=target.interaction.initialState??states[0].id;stateSelect.innerHTML=states.map(item=>'<option value="'+escapeHtml(item.id)+'">'+escapeHtml(item.id)+'</option>').join('');stateSelect.value=state.previewStates[state.previewInteractionId];}
+    else{stateSelect.disabled=false;const states=statesFor(target);state.previewStates[state.previewInteractionId]??=target.interaction?.initialState??target.dropTarget?.initialState??states[0].id;stateSelect.innerHTML=states.map(item=>'<option value="'+escapeHtml(item.id)+'">'+escapeHtml(item.id)+'</option>').join('');stateSelect.value=state.previewStates[state.previewInteractionId];}
   }
   objectSelect.onchange=()=>{state.previewInteractionId=objectSelect.value;refreshPreviewControls();refreshLayers();state.scene?.setPreview(state.previewStates);};
   stateSelect.onchange=()=>{if(!state.previewInteractionId||state.previewInteractionId==='__base__')return;state.previewStates[state.previewInteractionId]=stateSelect.value;refreshLayers();state.scene?.setPreview(state.previewStates);};
@@ -277,7 +280,7 @@ function deletePage(index){
 function refreshTargets(){
   refreshPreviewControls();
   const list=root.querySelector('#target-items');if(!list)return;
-  list.innerHTML=currentPage().targets.map(t=>`<button class="target-row ${t.id===state.selectedId?'selected':''}" data-id="${escapeHtml(t.id)}"><span class="target-number">⌖</span><span>${escapeHtml(t.name)}</span><span class="target-type">${t.interaction?.kind??t.hitArea.type}</span></button>`).join('')||'<p class="admin-empty">No hidden objects yet. Add one or create one from a scene object.</p>';
+  list.innerHTML=currentPage().targets.map(t=>`<button class="target-row ${t.id===state.selectedId?'selected':''}" data-id="${escapeHtml(t.id)}"><span class="target-number">⌖</span><span>${escapeHtml(t.name)}</span><span class="target-type">${t.dropTarget?'Drop target':t.interaction?.kind??t.hitArea.type}</span></button>`).join('')||'<p class="admin-empty">No hidden objects yet. Add one or create one from a scene object.</p>';
   list.querySelectorAll('[data-id]').forEach(b=>b.addEventListener('click',()=>selectTarget(b.dataset.id)));
   const target=currentPage().targets.find(t=>t.id===state.selectedId),panel=root.querySelector('#target-properties');
   if(!target){panel.innerHTML='';updateNoSelectionProperties();return;}
@@ -285,12 +288,14 @@ function refreshTargets(){
   target.interaction ??= null;
   panel.innerHTML=`<div class="section-row"><p class="admin-kicker">SELECTED OBJECT</p><button id="delete-target" class="delete-button">Delete</button></div>
     <label>Object name<input id="target-name" value="${escapeHtml(target.name)}"></label>
-    <label class="check-label"><input id="target-required" type="checkbox" ${target.required?'checked':''} ${target.interaction?'disabled':''}> Required to complete page</label>
+    <label class="check-label"><input id="target-required" type="checkbox" ${target.required!==false?'checked':''} ${(target.interaction||target.dropTarget)?'disabled':''}> Required to complete page</label>
     ${target.interaction?'<p class="admin-hint">Interactive objects do not appear in “Find these” and do not block page completion.</p>':''}
     <label>Scene object<select id="target-layer"><option value="">None (background hit area)</option>${(currentPage().scene.layers??[]).map(layer=>'<option value="'+escapeHtml(layer.id)+'">'+escapeHtml(layer.name)+'</option>').join('')}</select></label>
     <label>Hit area shape<select id="target-shape"><option value="rectangle">Rectangle</option><option value="ellipse">Ellipse</option><option value="polygon">Polygon</option></select></label>
+    <label class="check-label"><input id="drop-target-enabled" type="checkbox" ${target.dropTarget?'checked':''} ${target.interaction?'disabled':''}> Accept dragged objects</label>
+    <div id="drop-target-settings"></div>
     <div class="admin-divider"></div><p class="admin-kicker">BEHAVIOUR</p>
-    <label>Interaction type<select id="interaction-kind"><option value="">Hidden object only</option><option value="toggle">Toggle (two states)</option><option value="inspect">Inspect / read clue</option><option value="password">Passcode lock</option></select></label>
+    <label>Interaction type<select id="interaction-kind" ${target.dropTarget?'disabled':''}><option value="">Hidden object only</option><option value="toggle">Toggle (two states)</option><option value="inspect">Inspect / read clue</option><option value="password">Passcode lock</option></select></label>
     <div id="interaction-fields"></div>`;
   const kind=target.interaction?.kind??'';
   const displayKind=kind==='container'?'toggle':kind;
@@ -307,6 +312,17 @@ function refreshTargets(){
     refreshTargets();state.scene?.renderAreas();
   });
   panel.querySelector('#target-shape').addEventListener('change',event=>{snapshot();target.hitArea=convertHitArea(target.hitArea,event.target.value);refreshTargets();state.scene?.renderAreas();});
+  const dropSettings=panel.querySelector('#drop-target-settings');
+  const renderDropSettings=()=>{
+    if(!target.dropTarget){dropSettings.innerHTML='';return;}
+    target.dropTarget.acceptsLayerIds??=[];
+    const draggableLayers=(currentPage().scene.layers??[]).filter(layer=>layer.draggable);
+    dropSettings.innerHTML='<p class="admin-hint">A successful drop sets this target to the configured state and removes the dragged object from the scene. It is optional for page completion.</p>'+(draggableLayers.length?draggableLayers.map(layer=>'<label class="check-label"><input type="checkbox" data-drop-layer="'+escapeHtml(layer.id)+'" '+(target.dropTarget.acceptsLayerIds.includes(layer.id)?'checked':'')+'> Accept '+escapeHtml(layer.name)+'</label>').join(''):'<p class="admin-hint">Mark a scene object as draggable first.</p>')+'<label>State after a successful drop<input id="drop-success-state" value="'+escapeHtml(target.dropTarget.successState??'placed')+'"></label>';
+    dropSettings.querySelectorAll('[data-drop-layer]').forEach(input=>input.addEventListener('change',event=>{snapshot();const id=event.target.dataset.dropLayer;const accepted=new Set(target.dropTarget.acceptsLayerIds);if(event.target.checked)accepted.add(id);else accepted.delete(id);target.dropTarget.acceptsLayerIds=[...accepted];}));
+    dropSettings.querySelector('#drop-success-state').addEventListener('change',event=>{const value=event.target.value.trim();if(!value||value===(target.dropTarget.initialState??'waiting')){event.target.value=target.dropTarget.successState??'placed';return;}snapshot();target.dropTarget.successState=value;refreshPreviewControls();state.scene?.setPreview(state.previewStates);});
+  };
+  panel.querySelector('#drop-target-enabled').addEventListener('change',event=>{if(event.target.checked&&target.interaction){event.target.checked=false;alert('Remove this object interaction before making it a drop target.');return;}snapshot();if(event.target.checked){target.dropTarget={acceptsLayerIds:[],initialState:'waiting',successState:'placed'};target.required=false;}else delete target.dropTarget;refreshTargets();});
+  renderDropSettings();
   const fields=panel.querySelector('#interaction-fields');
   const renderFields=()=>{
     const type=panel.querySelector('#interaction-kind').value;
@@ -411,6 +427,8 @@ function refreshLayers(){
   const stateOverride=interactionId&&activeState?(selected.stateOverrides?.[interactionId]?.[activeState]??{}):{};
   const transform={...selected,...stateOverride};
   panel.innerHTML='<p class="admin-kicker">SCENE OBJECT PROPERTIES</p><p class="admin-hint">'+(interactionId?'Editing the "'+escapeHtml(activeState)+'" preview state. Changes are stored only for this state.':'Editing the base layer transform.')+'</p><button id="make-hidden-object" class="admin-quiet full">＋ Create hidden object from this layer</button><label>X<input id="layer-x" type="number" value="'+(transform.x??0)+'"></label><label>Y<input id="layer-y" type="number" value="'+(transform.y??0)+'"></label><label>Scale X<input id="layer-sx" type="number" step="0.1" value="'+(transform.scaleX??1)+'"></label><label>Scale Y<input id="layer-sy" type="number" step="0.1" value="'+(transform.scaleY??1)+'"></label><label>Rotation (degrees)<input id="layer-rotation" type="number" value="'+((transform.rotation??0)*180/Math.PI)+'"></label><label class="check-label"><input id="layer-visible" type="checkbox" '+(transform.visible!==false?'checked':'')+'> Visible</label><label>Transition duration (ms)<input id="layer-duration" type="number" min="0" step="50" value="'+(transform.duration??selected.duration??420)+'"></label><p class="admin-hint">Layer order controls which scene object appears in front when objects overlap.</p><div class="section-row"><button id="layer-up" class="admin-quiet">Raise layer ↑</button><button id="layer-down" class="admin-quiet">Lower layer ↓</button></div>';
+  panel.insertAdjacentHTML('beforeend','<label class="check-label"><input id="layer-draggable" type="checkbox" '+(selected.draggable?'checked':'')+'> Draggable during play</label><p class="admin-hint">Drop this object onto a configured drop target during play.</p>');
+  panel.querySelector('#layer-draggable').addEventListener('change',event=>{snapshot();selected.draggable=event.target.checked;if(!selected.draggable)for(const target of currentPage().targets)if(target.dropTarget)target.dropTarget.acceptsLayerIds=(target.dropTarget.acceptsLayerIds??[]).filter(id=>id!==selected.id);refreshTargets();refreshLayers();});
   if(selected.animation){
     const animation=selected.animation;
     const frameCount=animation.frameCount??Math.max(1,(animation.columns??1)*(animation.rows??1));

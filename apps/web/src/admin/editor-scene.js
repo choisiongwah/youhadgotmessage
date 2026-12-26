@@ -6,7 +6,7 @@ export class EditorScene extends Phaser.Scene {
     super('EditorScene');
     Object.assign(this,{draft,onSelect,onChange,onSelectLayer,onLayerChange,onZoomChange,getTool,getSelectedId,getSelectedLayerId,getEditMode,getPreviewStates,getPreviewInteractionId,getPageIndex});
     this.layerObjects=new Map();this.drag=null;this.graphics=null;this.vertices=[];
-    this.interactionStates=createInteractionState((this.page.targets??[]).filter(t=>t.interaction).map(t=>t.interaction));
+    this.interactionStates=createInteractionState((this.page.targets??[]).flatMap(target=>target.interaction?[target.interaction]:target.dropTarget?[{id:target.id,initialState:target.dropTarget.initialState??'waiting',states:[{id:target.dropTarget.initialState??'waiting'},{id:target.dropTarget.successState??'placed'}]}]:[]));
   }
   get page(){return this.draft.pages[this.getPageIndex?.()??0];}
   preload(){

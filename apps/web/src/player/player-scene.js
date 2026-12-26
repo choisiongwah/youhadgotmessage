@@ -7,8 +7,11 @@ export class PlayerScene extends Phaser.Scene {
     Object.assign(this, { page, onFound, onMiss, onReady, onInteraction });
     this.foundIds = new Set(foundTargetIds);
     this.drag = null; this.pinchDistance = null; this.pinchZoom = null; this.objects = new Map();
-    this.interactionStates = createInteractionState(page.targets.filter((t) => t.interaction).map((t) => t.interaction), interactionStates);
+    const definitions=page.targets.flatMap(target=>target.interaction?[target.interaction]:target.dropTarget?[{id:target.id,initialState:target.dropTarget.initialState??'waiting',states:[{id:target.dropTarget.initialState??'waiting'},{id:target.dropTarget.successState??'placed'}]}]:[]);
+    this.interactionStates = createInteractionState(definitions, interactionStates);
     this.interactionStates.__triggeredTargetIds = Array.isArray(interactionStates.__triggeredTargetIds) ? interactionStates.__triggeredTargetIds : [];
+    this.interactionStates.__dragDropPositions = interactionStates.__dragDropPositions && typeof interactionStates.__dragDropPositions==='object' ? interactionStates.__dragDropPositions : {};
+    this.interactionStates.__dragDropConsumedLayerIds = Array.isArray(interactionStates.__dragDropConsumedLayerIds) ? interactionStates.__dragDropConsumedLayerIds : [];
   }
   preload() {
     const layers = [...(this.page.scene.layers ?? [])].sort((a,b) => (a.depth ?? 0) - (b.depth ?? 0));
@@ -41,7 +44,7 @@ export class PlayerScene extends Phaser.Scene {
     this.debugHitGraphics=this.add.graphics().setDepth(120).setVisible(false);
     this.refreshVisibility(); this.onReady?.(this);
   }
-  resolveLayerTransform(layer){let transform={};for(const [interactionId,stateId] of Object.entries(this.interactionStates))Object.assign(transform,layer.stateOverrides?.[interactionId]?.[stateId]??{});return {...layer,...transform};}
+  resolveLayerTransform(layer){let transform={};for(const [interactionId,stateId] of Object.entries(this.interactionStates))Object.assign(transform,layer.stateOverrides?.[interactionId]?.[stateId]??{});const position=this.interactionStates.__dragDropPositions?.[layer.id],consumed=this.interactionStates.__dragDropConsumedLayerIds.includes(layer.id);return {...layer,...transform,...(position?{x:position.x,y:position.y}:{}),...(consumed?{visible:false}:{})};}
   getLayerStateFrame(layer){for(const [interactionId,stateId] of Object.entries(this.interactionStates)){const frame=layer.stateOverrides?.[interactionId]?.[stateId]?.frame;if(Number.isInteger(frame))return frame;}return null;}
   getLayerInteractionFrame(layer){const target=this.page.targets.find(item=>item.id===layer.animation?.triggerTargetId);if(target?.interaction?.kind==='toggle'&&this.interactionStates[target.interaction.id]!==target.interaction.initialState&&Number.isInteger(layer.animation.triggerFrame))return layer.animation.triggerFrame;return null;}
   getLayerFoundFrame(layer){const targetId=layer.animation?.triggerTargetId??this.page.targets.find(item=>item.id===layer.targetId||item.layerId===layer.id)?.id;const triggered=this.foundIds.has(targetId)||this.interactionStates.__triggeredTargetIds.includes(targetId);return targetId&&triggered&&Number.isInteger(layer.animation?.frameOnFound)?layer.animation.frameOnFound:null;}
@@ -58,9 +61,23 @@ export class PlayerScene extends Phaser.Scene {
     for(const [index,layer] of layers.entries()){const object=this.objects.get(layer.id);if(!object)continue;const transform=this.resolveLayerTransform(layer);if(animate){this.tweens.killTweensOf(object);this.tweens.add({targets:object,x:transform.x??0,y:transform.y??0,scaleX:transform.scaleX??1,scaleY:transform.scaleY??1,angle:(transform.rotation??0)*180/Math.PI,duration:transform.duration??420,ease:transform.ease??'Cubic.easeInOut'});}else object.setPosition(transform.x??0,transform.y??0).setScale(transform.scaleX??1,transform.scaleY??1).setRotation(transform.rotation??0);object.setVisible(transform.visible!==false);if(layer.animation)this.syncLayerAnimation(layer,object,index);}
   }
   getActivePointers(){return this.input.manager.pointers.filter(p=>p.isDown);}
-  handlePointerDown(p){const active=this.getActivePointers();if(active.length>=2){this.drag=null;this.pinchDistance=distance(active[0],active[1]);this.pinchZoom=this.cameras.main.zoom;return;}this.drag={id:p.id,x:p.x,y:p.y,moved:false};}
-  handlePointerMove(p){const active=this.getActivePointers();if(active.length>=2&&this.pinchDistance){const next=distance(active[0],active[1]);if(next>0)this.cameras.main.setZoom(Phaser.Math.Clamp(this.pinchZoom*next/this.pinchDistance,.55,2.4));return;}if(!this.drag||this.drag.id!==p.id||!p.isDown)return;const dx=p.x-this.drag.x,dy=p.y-this.drag.y;if(Math.hypot(dx,dy)>7)this.drag.moved=true;if(this.drag.moved){this.cameras.main.scrollX-=dx/this.cameras.main.zoom;this.cameras.main.scrollY-=dy/this.cameras.main.zoom;}this.drag.x=p.x;this.drag.y=p.y;}
-  handlePointerUp(p){if(this.pinchDistance!==null){this.pinchDistance=null;this.pinchZoom=null;return;}if(!this.drag||this.drag.id!==p.id)return;const tap=!this.drag.moved;this.drag=null;if(tap){const w=this.cameras.main.getWorldPoint(p.x,p.y);this.checkTarget(w.x,w.y);}}
+  handlePointerDown(p){const active=this.getActivePointers();if(active.length>=2){if(this.drag?.kind==='object')this.objects.get(this.drag.layerId)?.setPosition(this.drag.original.x,this.drag.original.y);this.drag=null;this.pinchDistance=distance(active[0],active[1]);this.pinchZoom=this.cameras.main.zoom;return;}const world=this.cameras.main.getWorldPoint(p.x,p.y),layer=this.findDraggableLayer(world.x,world.y);if(layer){const object=this.objects.get(layer.id);this.drag={kind:'object',id:p.id,layerId:layer.id,startWorld:world,offset:{x:world.x-object.x,y:world.y-object.y},original:{x:object.x,y:object.y},moved:false};return;}this.drag={kind:'pan',id:p.id,x:p.x,y:p.y,moved:false};}
+  handlePointerMove(p){const active=this.getActivePointers();if(active.length>=2&&this.pinchDistance){const next=distance(active[0],active[1]);if(next>0)this.cameras.main.setZoom(Phaser.Math.Clamp(this.pinchZoom*next/this.pinchDistance,.55,2.4));return;}if(!this.drag||this.drag.id!==p.id||!p.isDown)return;if(this.drag.kind==='object'){const world=this.cameras.main.getWorldPoint(p.x,p.y);if(distance(world,this.drag.startWorld)>8/this.cameras.main.zoom)this.drag.moved=true;if(this.drag.moved)this.objects.get(this.drag.layerId)?.setPosition(world.x-this.drag.offset.x,world.y-this.drag.offset.y);return;}const dx=p.x-this.drag.x,dy=p.y-this.drag.y;if(Math.hypot(dx,dy)>7)this.drag.moved=true;if(this.drag.moved){this.cameras.main.scrollX-=dx/this.cameras.main.zoom;this.cameras.main.scrollY-=dy/this.cameras.main.zoom;}this.drag.x=p.x;this.drag.y=p.y;}
+  handlePointerUp(p){if(this.pinchDistance!==null){this.pinchDistance=null;this.pinchZoom=null;return;}if(!this.drag||this.drag.id!==p.id)return;const drag=this.drag;this.drag=null;const world=this.cameras.main.getWorldPoint(p.x,p.y);if(drag.kind==='object'){if(drag.moved)this.finishObjectDrop(drag.layerId,world.x,world.y,drag.original);else this.checkTarget(world.x,world.y);return;}if(!drag.moved)this.checkTarget(world.x,world.y);}
+  findDraggableLayer(x,y){const layers=[...(this.page.scene.layers??[])].sort((a,b)=>(b.depth??0)-(a.depth??0));return layers.find(layer=>layer.draggable&&this.objects.get(layer.id)?.visible&&this.objects.get(layer.id)?.getBounds().contains(x,y))??null;}
+  finishObjectDrop(layerId,x,y,original){
+    const layer=this.page.scene.layers?.find(item=>item.id===layerId),object=this.objects.get(layerId);if(!layer||!object)return;
+    const context={states:this.interactionStates,foundObjectIds:[...this.foundIds]};
+    const target=this.page.targets.filter(item=>item.dropTarget&&isObjectVisible(item,context)&&(item.dropTarget.acceptsLayerIds??[]).includes(layerId)&&pointInHitArea({x,y},item.hitArea)).sort((a,b)=>hitAreaSize(a.hitArea)-hitAreaSize(b.hitArea))[0];
+    if(!target){object.setPosition(original.x,original.y);this.onMiss?.();return;}
+    const center=hitAreaCenter(target.hitArea),position={x:center.x-object.displayWidth/2,y:center.y-object.displayHeight/2,targetId:target.id};
+    const previousTarget=this.page.targets.find(item=>item.id===this.interactionStates.__dragDropPositions[layerId]?.targetId&&item.dropTarget);
+    if(previousTarget&&previousTarget.id!==target.id)this.interactionStates[previousTarget.id]=previousTarget.dropTarget.initialState??'waiting';
+    this.interactionStates.__dragDropPositions[layerId]=position;
+    if(!this.interactionStates.__dragDropConsumedLayerIds.includes(layerId))this.interactionStates.__dragDropConsumedLayerIds.push(layerId);
+    this.interactionStates[target.id]=target.dropTarget.successState??'placed';
+    this.applyLayerStateOverrides();this.refreshVisibility();this.onInteraction?.({type:'changed',target,state:this.interactionStates[target.id]},this);
+  }
   checkTarget(x,y){
     const context={states:this.interactionStates,foundObjectIds:[...this.foundIds]};
     const target=this.page.targets
