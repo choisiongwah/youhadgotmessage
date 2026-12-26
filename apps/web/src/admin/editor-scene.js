@@ -39,8 +39,7 @@ export class EditorScene extends Phaser.Scene {
       currentLayers.forEach((layer,index)=>{
         if(!layer.asset||this.layerObjects.has(layer.id))return;
         const texture=layerTextureKey(layer.id);if(!this.textures.exists(texture))return;
-        const object=layer.animation?this.add.sprite(layer.x??0,layer.y??0,texture,0).setOrigin(0).setDepth(layer.depth??index+1):this.add.image(layer.x??0,layer.y??0,texture).setOrigin(0).setDepth(layer.depth??index+1);
-        if(layer.animation){const animationKey='editor-layer-animation-'+texture;if(!this.anims.exists(animationKey))this.anims.create({key:animationKey,frames:this.anims.generateFrameNumbers(texture),frameRate:layer.animation.frameRate??8,repeat:layer.animation.repeat??-1});object.play(animationKey);}
+        const object=layer.animation?this.add.sprite(layer.x??0,layer.y??0,texture,layer.frame??0).setOrigin(0).setDepth(layer.depth??index+1):this.add.image(layer.x??0,layer.y??0,texture).setOrigin(0).setDepth(layer.depth??index+1);
         this.layerObjects.set(layer.id,object);
       });
       currentLayers.forEach((layer,index)=>{const object=this.layerObjects.get(layer.id);if(object)object.setDepth(layer.depth??index+1);});
@@ -67,12 +66,32 @@ export class EditorScene extends Phaser.Scene {
     this.onZoomChange(camera.zoom);
   }
   resetCamera(){if(!this.cameras?.main)return;this.cameras.main.setZoom(1).setScroll(0,0);this.onZoomChange(1);}
+  syncLayerAnimation(layer,object,states){
+    const animation=layer.animation,texture=layerTextureKey(layer.id),key='editor-layer-animation-'+texture;
+    const stateFrame=Object.entries(states).map(([interactionId,stateId])=>layer.stateOverrides?.[interactionId]?.[stateId]?.frame).find(Number.isInteger);
+    const trigger=this.page.targets.find(target=>target.id===animation.triggerTargetId),triggerFrame=trigger?.interaction?.kind==='toggle'&&states[trigger.interaction.id]!==trigger.interaction.initialState&&Number.isInteger(animation.triggerFrame)?animation.triggerFrame:null;
+    if((animation.loop??(animation.repeat<0))&&stateFrame===undefined&&triggerFrame===null){if(!this.anims.exists(key))this.anims.create({key,frames:this.anims.generateFrameNumbers(texture,{start:0,end:(animation.frameCount??1)-1}),frameRate:animation.frameRate??8,repeat:-1});if(!object.anims.isPlaying||object.anims.currentAnim?.key!==key)object.play(key);}
+    else{object.anims.stop();object.setFrame(triggerFrame??stateFrame??layer.frame??0);}
+  }
+  updateLayerAnimation(layer,{rebuildFrames=false}={}){
+    const textureKey=layerTextureKey(layer.id),object=this.layerObjects.get(layer.id),animation=layer.animation,key='editor-layer-animation-'+textureKey;
+    if(object)object.anims.stop();
+    if(this.anims.exists(key))this.anims.remove(key);
+    if(rebuildFrames){
+      const texture=this.textures.get(textureKey);
+      for(const frameName of Object.keys(texture.frames))if(frameName!=='__BASE')texture.remove(frameName);
+      texture.firstFrame='__BASE';
+      this.textures.addSpriteSheet('',texture,{frameWidth:animation.frameWidth,frameHeight:animation.frameHeight});
+      if(object)object.setFrame(Math.min(layer.frame??0,animation.frameCount-1));
+    }
+    this.applyPreview();
+  }
   applyPreview(animate=false){
     const states={...this.interactionStates,...this.getPreviewStates(),...(this.previewStates??{})};
     for(const target of this.page.targets??[])if(target.interaction&&states[target.interaction.id]===undefined)states[target.interaction.id]=target.interaction.initialState??target.interaction.states?.[0]?.id;
     const stateChanged=Object.entries(states).some(([id,value])=>this.previewStateSnapshot?.[id]!==value);
     this.previewStateSnapshot=states;
-    for(const layer of this.page.scene.layers??[]){const object=this.layerObjects.get(layer.id);if(!object)continue;let transform={};for(const [interactionId,stateId] of Object.entries(states))Object.assign(transform,layer.stateOverrides?.[interactionId]?.[stateId]??{});const x=transform.x??layer.x??0,y=transform.y??layer.y??0,sx=transform.scaleX??layer.scaleX??1,sy=transform.scaleY??layer.scaleY??1,rotation=transform.rotation??layer.rotation??0;if(animate&&stateChanged){this.tweens.killTweensOf(object);this.tweens.add({targets:object,x,y,scaleX:sx,scaleY:sy,angle:rotation*180/Math.PI,duration:transform.duration??layer.duration??420,ease:transform.ease??'Cubic.easeInOut'});}else object.setPosition(x,y).setScale(sx,sy).setRotation(rotation);object.setVisible((transform.visible??layer.visible)!==false);}
+    for(const layer of this.page.scene.layers??[]){const object=this.layerObjects.get(layer.id);if(!object)continue;let transform={};for(const [interactionId,stateId] of Object.entries(states))Object.assign(transform,layer.stateOverrides?.[interactionId]?.[stateId]??{});const x=transform.x??layer.x??0,y=transform.y??layer.y??0,sx=transform.scaleX??layer.scaleX??1,sy=transform.scaleY??layer.scaleY??1,rotation=transform.rotation??layer.rotation??0;if(animate&&stateChanged){this.tweens.killTweensOf(object);this.tweens.add({targets:object,x,y,scaleX:sx,scaleY:sy,angle:rotation*180/Math.PI,duration:transform.duration??layer.duration??420,ease:transform.ease??'Cubic.easeInOut'});}else object.setPosition(x,y).setScale(sx,sy).setRotation(rotation);object.setVisible((transform.visible??layer.visible)!==false);if(layer.animation)this.syncLayerAnimation(layer,object,states);}
   }
   pointerDown(pointer){
     const point={x:pointer.worldX,y:pointer.worldY},tool=this.getTool();

@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
-export function createPlayerDataRepository(db) {
-  const getGame = db.prepare('SELECT id, title, start_page_id FROM games WHERE id = ? AND published_at IS NOT NULL');
+export function createPlayerDataRepository(db, { allowUnpublishedGame = false } = {}) {
+  const getGame = db.prepare(`SELECT id, title, start_page_id, published_at FROM games WHERE id = ? ${allowUnpublishedGame ? '' : 'AND published_at IS NOT NULL'}`);
   const firstPublishedGame = db.prepare('SELECT id FROM games WHERE published_at IS NOT NULL ORDER BY published_at DESC, created_at DESC LIMIT 1');
+  const getDraft = db.prepare('SELECT id, title, config_json FROM editor_drafts WHERE id = ?');
   const getPages = db.prepare('SELECT page_json FROM game_pages WHERE game_id = ? ORDER BY display_order');
   const getSession = db.prepare('SELECT id, game_id, current_page_id, created_at, updated_at FROM player_sessions WHERE id = ?');
   const getProgress = db.prepare('SELECT page_id, found_target_ids, completed_at FROM page_progress WHERE session_id = ?');
@@ -15,19 +16,36 @@ export function createPlayerDataRepository(db) {
       completed_at = COALESCE(page_progress.completed_at, excluded.completed_at),
       updated_at = CURRENT_TIMESTAMP`);
   const updateCurrentPage = db.prepare('UPDATE player_sessions SET current_page_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?');
+  const saveDraftGame = db.prepare(`INSERT INTO games (id, title, start_page_id, published_at) VALUES (?, ?, ?, NULL)
+    ON CONFLICT(id) DO UPDATE SET title=excluded.title, start_page_id=excluded.start_page_id, published_at=NULL`);
+  const deleteGamePages = db.prepare('DELETE FROM game_pages WHERE game_id = ?');
+  const insertGamePage = db.prepare('INSERT INTO game_pages (id, game_id, display_order, page_json) VALUES (?, ?, ?, ?)');
+
+  const materializeDraft = db.transaction((gameId) => {
+    const row = getDraft.get(gameId);
+    if (!row) return null;
+    const draft = JSON.parse(row.config_json);
+    if (draft.id !== gameId || typeof draft.startPageId !== 'string' || !Array.isArray(draft.pages)) return null;
+    saveDraftGame.run(gameId, row.title, draft.startPageId);
+    deleteGamePages.run(gameId);
+    draft.pages.forEach((page, index) => insertGamePage.run(page.id, gameId, index, JSON.stringify(page)));
+    return { id: gameId, title: row.title, start_page_id: draft.startPageId };
+  });
 
   return {
     getGame(gameId) {
-      const game = getGame.get(gameId);
+      let game = getGame.get(gameId);
+      if (allowUnpublishedGame && (!game || game.published_at === null)) game = materializeDraft(gameId) ?? game;
       if (!game) return null;
-      return { ...game, pages: getPages.all(gameId).map((row) => JSON.parse(row.page_json)) };
+      const { published_at, ...playerGame } = game;
+      return { ...playerGame, pages: getPages.all(gameId).map((row) => JSON.parse(row.page_json)) };
     },
     getDefaultGameId(preferredId = '') {
-      if (preferredId) return getGame.get(preferredId)?.id ?? null;
+      if (preferredId) return getGame.get(preferredId)?.id ?? (allowUnpublishedGame && getDraft.get(preferredId) ? preferredId : null);
       return firstPublishedGame.get()?.id ?? null;
     },
     createSession(gameId) {
-      const game = getGame.get(gameId);
+      const game = this.getGame(gameId);
       if (!game) return null;
       const id = randomUUID();
       createSession.run(id, gameId, game.start_page_id);

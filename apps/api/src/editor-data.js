@@ -57,7 +57,11 @@ export function validateEditorDraft(config) {
     for (const layer of page.scene?.layers ?? []) {
       if (!layer.id || !layer.asset) errors.push('Each scene layer needs an ID and asset.');
       if (!Number.isFinite(layer.x ?? 0) || !Number.isFinite(layer.y ?? 0) || !Number.isFinite(layer.depth ?? 0)) errors.push('Scene layer position and depth must be numeric.');
-      if (layer.animation && (!(layer.animation.frameWidth > 0) || !(layer.animation.frameHeight > 0) || !(layer.animation.frameRate > 0))) errors.push('Spritesheet layers need positive frame width, height and frame rate.');
+      if (layer.animation && (!(layer.animation.frameWidth > 0) || !(layer.animation.frameHeight > 0) || !(layer.animation.frameRate > 0) || !Number.isInteger(layer.animation.frameCount) || layer.animation.frameCount < 1)) errors.push('Spritesheet layers need positive frame dimensions and frame rate, and a positive whole frame count.');
+      if (layer.animation?.loop !== undefined && typeof layer.animation.loop !== 'boolean') errors.push('Spritesheet loop must be true or false.');
+      if (layer.animation?.frameOnFound !== undefined && (!Number.isInteger(layer.animation.frameOnFound) || layer.animation.frameOnFound < 0 || layer.animation.frameOnFound >= layer.animation.frameCount)) errors.push('Spritesheet frame after find must be within its frame count.');
+      if (layer.animation?.triggerFrame !== undefined && (!Number.isInteger(layer.animation.triggerFrame) || layer.animation.triggerFrame < 0 || layer.animation.triggerFrame >= layer.animation.frameCount)) errors.push('Spritesheet toggle frame must be within its frame count.');
+      if (layer.animation?.triggerTargetId && !page.targets?.some(target => target.id === layer.animation.triggerTargetId && (!target.interaction || target.interaction.kind === 'toggle'))) errors.push('Spritesheet trigger must reference a hidden object or toggle on the same page.');
       for (const [interactionId, states] of Object.entries(layer.stateOverrides ?? {})) {
         if (!interactionId || !states || typeof states !== 'object' || Array.isArray(states)) errors.push('Layer state overrides must be grouped by interaction and state.');
         for (const [stateId, transform] of Object.entries(states ?? {})) {

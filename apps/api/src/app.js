@@ -14,7 +14,7 @@ import { resolve, sep } from 'node:path';
 export function createApp({ config, db }) {
   const app = express();
   const healthService = createHealthService({ systemRepository: createSystemRepository(db) });
-  const playerData = createPlayerDataRepository(db);
+  const playerData = createPlayerDataRepository(db, { allowUnpublishedGame: config.allowUnpublishedGame === true });
   const editor = createEditorRepository(db);
   const adminAuth = createAdminAuth({ password: config.adminPassword ?? 'test-admin-password-long-enough', secret: config.adminSessionSecret, secureCookie: config.nodeEnv === 'production' });
 
@@ -159,7 +159,7 @@ export function createApp({ config, db }) {
 
   app.get('/api/games/default', (_request, response) => {
     const gameId = playerData.getDefaultGameId(config.defaultGameId);
-    if (!gameId) return response.status(404).json({ error: 'No published game is available as the default.' });
+    if (!gameId) return response.status(404).json({ error: 'No game is available as the default.' });
     response.json({ gameId });
   });
   app.get('/api/games/:gameId', (request, response) => {

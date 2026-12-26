@@ -8,6 +8,7 @@ export class PlayerScene extends Phaser.Scene {
     this.foundIds = new Set(foundTargetIds);
     this.drag = null; this.pinchDistance = null; this.pinchZoom = null; this.objects = new Map();
     this.interactionStates = createInteractionState(page.targets.filter((t) => t.interaction).map((t) => t.interaction), interactionStates);
+    this.interactionStates.__triggeredTargetIds = Array.isArray(interactionStates.__triggeredTargetIds) ? interactionStates.__triggeredTargetIds : [];
   }
   preload() {
     const layers = [...(this.page.scene.layers ?? [])].sort((a,b) => (a.depth ?? 0) - (b.depth ?? 0));
@@ -22,9 +23,9 @@ export class PlayerScene extends Phaser.Scene {
     if (layers.length) layers.forEach((layer,i) => {
       if (!layer.asset || !this.textures.exists('layer-'+i)) return;
       const transform=this.resolveLayerTransform(layer);
-      const image = layer.animation ? this.add.sprite(transform.x ?? 0,transform.y ?? 0,'layer-'+i,0).setOrigin(0).setDepth(layer.depth ?? i) : this.add.image(transform.x ?? 0, transform.y ?? 0, 'layer-'+i).setOrigin(0).setDepth(layer.depth ?? i);
+      const image = layer.animation ? this.add.sprite(transform.x ?? 0,transform.y ?? 0,'layer-'+i,this.getLayerFrame(layer)).setOrigin(0).setDepth(layer.depth ?? i) : this.add.image(transform.x ?? 0, transform.y ?? 0, 'layer-'+i).setOrigin(0).setDepth(layer.depth ?? i);
       image.setScale(transform.scaleX ?? 1, transform.scaleY ?? 1).setRotation(transform.rotation ?? 0).setVisible(transform.visible !== false);
-      if(layer.animation){const key='scene-layer-animation-'+i;if(!this.anims.exists(key))this.anims.create({key,frames:this.anims.generateFrameNumbers('layer-'+i),frameRate:layer.animation.frameRate??8,repeat:layer.animation.repeat??-1});image.play(key);}
+      if(layer.animation)this.syncLayerAnimation(layer,image,i);
       this.objects.set(layer.id, image);
     });
     
@@ -41,8 +42,20 @@ export class PlayerScene extends Phaser.Scene {
     this.refreshVisibility(); this.onReady?.(this);
   }
   resolveLayerTransform(layer){let transform={};for(const [interactionId,stateId] of Object.entries(this.interactionStates))Object.assign(transform,layer.stateOverrides?.[interactionId]?.[stateId]??{});return {...layer,...transform};}
+  getLayerStateFrame(layer){for(const [interactionId,stateId] of Object.entries(this.interactionStates)){const frame=layer.stateOverrides?.[interactionId]?.[stateId]?.frame;if(Number.isInteger(frame))return frame;}return null;}
+  getLayerInteractionFrame(layer){const target=this.page.targets.find(item=>item.id===layer.animation?.triggerTargetId);if(target?.interaction?.kind==='toggle'&&this.interactionStates[target.interaction.id]!==target.interaction.initialState&&Number.isInteger(layer.animation.triggerFrame))return layer.animation.triggerFrame;return null;}
+  getLayerFoundFrame(layer){const targetId=layer.animation?.triggerTargetId??this.page.targets.find(item=>item.id===layer.targetId||item.layerId===layer.id)?.id;const triggered=this.foundIds.has(targetId)||this.interactionStates.__triggeredTargetIds.includes(targetId);return targetId&&triggered&&Number.isInteger(layer.animation?.frameOnFound)?layer.animation.frameOnFound:null;}
+  getLayerFrame(layer){return this.getLayerInteractionFrame(layer)??this.getLayerFoundFrame(layer)??this.getLayerStateFrame(layer)??layer.frame??0;}
+  syncLayerAnimation(layer,object,index){
+    const key='scene-layer-animation-'+index,animation=layer.animation,forcedFrame=this.getLayerInteractionFrame(layer)!==null||this.getLayerStateFrame(layer)!==null||this.getLayerFoundFrame(layer)!==null;
+    if((animation.loop??(animation.repeat<0))&&!forcedFrame){
+      if(!this.anims.exists(key))this.anims.create({key,frames:this.anims.generateFrameNumbers('layer-'+index,{start:0,end:(animation.frameCount??1)-1}),frameRate:animation.frameRate??8,repeat:-1});
+      if(!object.anims.isPlaying||object.anims.currentAnim?.key!==key)object.play(key);
+    }else{object.anims.stop();object.setFrame(this.getLayerFrame(layer));}
+  }
   applyLayerStateOverrides(animate=false){
-    for(const layer of this.page.scene.layers??[]){const object=this.objects.get(layer.id);if(!object)continue;const transform=this.resolveLayerTransform(layer);if(animate){this.tweens.killTweensOf(object);this.tweens.add({targets:object,x:transform.x??0,y:transform.y??0,scaleX:transform.scaleX??1,scaleY:transform.scaleY??1,angle:(transform.rotation??0)*180/Math.PI,duration:transform.duration??420,ease:transform.ease??'Cubic.easeInOut'});}else object.setPosition(transform.x??0,transform.y??0).setScale(transform.scaleX??1,transform.scaleY??1).setRotation(transform.rotation??0);object.setVisible(transform.visible!==false);}
+    const layers=[...(this.page.scene.layers??[])].sort((a,b)=>(a.depth??0)-(b.depth??0));
+    for(const [index,layer] of layers.entries()){const object=this.objects.get(layer.id);if(!object)continue;const transform=this.resolveLayerTransform(layer);if(animate){this.tweens.killTweensOf(object);this.tweens.add({targets:object,x:transform.x??0,y:transform.y??0,scaleX:transform.scaleX??1,scaleY:transform.scaleY??1,angle:(transform.rotation??0)*180/Math.PI,duration:transform.duration??420,ease:transform.ease??'Cubic.easeInOut'});}else object.setPosition(transform.x??0,transform.y??0).setScale(transform.scaleX??1,transform.scaleY??1).setRotation(transform.rotation??0);object.setVisible(transform.visible!==false);if(layer.animation)this.syncLayerAnimation(layer,object,index);}
   }
   getActivePointers(){return this.input.manager.pointers.filter(p=>p.isDown);}
   handlePointerDown(p){const active=this.getActivePointers();if(active.length>=2){this.drag=null;this.pinchDistance=distance(active[0],active[1]);this.pinchZoom=this.cameras.main.zoom;return;}this.drag={id:p.id,x:p.x,y:p.y,moved:false};}
@@ -55,7 +68,8 @@ export class PlayerScene extends Phaser.Scene {
       .sort((a,b)=>hitAreaSize(a.hitArea)-hitAreaSize(b.hitArea))[0];
     if(!target){this.onMiss?.();return false;}
     if(target.interaction){this.runInteraction(target);return true;}
-    if(target.required!==false&&!this.foundIds.has(target.id)){this.foundIds.add(target.id);this.refreshVisibility();this.onFound?.(target,this.foundIds.size);return true;}
+    if(target.required!==false&&!this.foundIds.has(target.id)){this.foundIds.add(target.id);this.applyLayerStateOverrides();this.refreshVisibility();this.onFound?.(target,this.foundIds.size);return true;}
+    if(target.required===false){const triggerLayer=this.page.scene.layers?.find(layer=>layer.animation?.triggerTargetId===target.id&&Number.isInteger(layer.animation.frameOnFound));if(triggerLayer){if(!this.interactionStates.__triggeredTargetIds.includes(target.id))this.interactionStates.__triggeredTargetIds.push(target.id);this.applyLayerStateOverrides();this.onInteraction?.({type:'changed',target,state:'triggered'},this);return true;}}
     this.onMiss?.();return false;
   }
   runInteraction(target){
