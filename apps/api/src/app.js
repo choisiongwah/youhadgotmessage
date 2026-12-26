@@ -18,9 +18,18 @@ export function createApp({ config, db }) {
   const editor = createEditorRepository(db);
   const adminAuth = createAdminAuth({ password: config.adminPassword ?? 'test-admin-password-long-enough', secret: config.adminSessionSecret, secureCookie: config.nodeEnv === 'production' });
 
+  const sameRequestOrigin = request => {
+    const protocol = request.get('x-forwarded-proto')?.split(',')[0]?.trim() || request.protocol;
+    const host = request.get('x-forwarded-host')?.split(',')[0]?.trim() || request.get('host');
+    return host ? protocol + '://' + host : null;
+  };
+
   app.disable('x-powered-by');
   app.use(helmet());
-  app.use(cors({ origin: config.corsOrigin, credentials: true }));
+  app.use((request, response, next) => cors({ origin: (origin, callback) => {
+    if (!origin) return callback(null, false);
+    callback(null, origin === config.corsOrigin || origin === sameRequestOrigin(request) ? origin : false);
+  }, credentials: true })(request, response, next));
   app.use(express.json({ limit: '17mb' }));
   const assetDirectory = config.assetDirectory ?? './data/uploads';
   mkdirSync(assetDirectory, { recursive: true });
@@ -30,7 +39,7 @@ export function createApp({ config, db }) {
 
   const requireSameOrigin = (request, response, next) => {
     const origin = request.headers.origin;
-    if (origin && origin !== config.corsOrigin) return response.status(403).json({ error: 'Origin not allowed.' });
+    if (origin && origin !== config.corsOrigin && origin !== sameRequestOrigin(request)) return response.status(403).json({ error: 'Origin not allowed.' });
     next();
   };
 
@@ -46,6 +55,14 @@ export function createApp({ config, db }) {
   });
   app.get('/api/admin/session', adminAuth.requireAdmin, (_request, response) => response.json({ authenticated: true }));
   app.get('/api/admin/games', adminAuth.requireAdmin, (_request, response) => response.json({ games: editor.listGames() }));
+  app.post('/api/admin/games', requireSameOrigin, adminAuth.requireAdmin, (request, response) => {
+    try {
+      const draft = editor.createGame(request.body?.title);
+      response.status(201).json({ game: { id: draft.id, title: draft.title, kind: 'Draft', status: 'Unpublished' }, draft });
+    } catch (error) {
+      response.status(400).json({ error: error.message });
+    }
+  });
   app.get('/api/admin/draft', adminAuth.requireAdmin, (request, response) => {
     const draft = editor.getDraft(request.query.gameId ?? 'starter-game');
     if (!draft) return response.status(404).json({ error: 'Game not found.' });
@@ -140,6 +157,11 @@ export function createApp({ config, db }) {
 
   });
 
+  app.get('/api/games/default', (_request, response) => {
+    const gameId = playerData.getDefaultGameId(config.defaultGameId);
+    if (!gameId) return response.status(404).json({ error: 'No published game is available as the default.' });
+    response.json({ gameId });
+  });
   app.get('/api/games/:gameId', (request, response) => {
     const game = playerData.getGame(request.params.gameId);
     if (!game) return response.status(404).json({ error: 'Game not found' });

@@ -15,10 +15,15 @@ async function requestJson(url, options) {
 
 async function bootstrap() {
   if (!root) return;
-  const gameId = new URLSearchParams(window.location.search).get('gameId');
+  let gameId = new URLSearchParams(window.location.search).get('gameId');
   if (!gameId) {
-    root.innerHTML = '<section class="admin-login"><div class="admin-brand">YHM <span>STUDIO</span></div><h1>No game selected</h1><p>Open a published game with its gameId, or start creating one in the editor.</p><a class="admin-primary" href="/admin.html">Open editor</a></section>';
-    return;
+    try {
+      gameId = (await requestJson('/api/games/default')).gameId;
+      const url = new URL(window.location.href);url.searchParams.set('gameId',gameId);history.replaceState(null,'',url);
+    } catch {
+      root.innerHTML = '<section class="admin-login"><div class="admin-brand">YHM <span>STUDIO</span></div><h1>No default game available</h1><p>Set DEFAULT_GAME_ID to a published game, or publish a game before opening the player.</p><a class="admin-primary" href="/admin.html">Open editor</a></section>';
+      return;
+    }
   }
 
   try {

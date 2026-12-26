@@ -4,7 +4,7 @@ import { adminRequest } from './admin-api.js';
 import { EditorScene } from './editor-scene.js';
 
 const root = document.querySelector('#app');
-const state = { draft: null, games: [], gameId: 'starter-game', pageIndex: 0, selectedId: null, selectedLayerId: null, editorMode: 'scene', tool: 'select', history: [], future: [], game: null, scene: null, dirty: false, assets: [], assetFolder: 'props', previewInteractionId: null, previewStates: {} };
+const state = { draft: null, games: [], gameId: localStorage.getItem('yhm:admin:game') || 'starter-game', pageIndex: 0, selectedId: null, selectedLayerId: null, editorMode: 'scene', tool: 'select', history: [], future: [], game: null, scene: null, dirty: false, assets: [], assetFolder: 'props', previewInteractionId: null, previewStates: {} };
 const currentPage = () => state.draft.pages[state.pageIndex];
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -25,7 +25,9 @@ function renderLogin(message='') {
 }
 async function bootEditor(gameId = state.gameId) {
   state.games=(await adminRequest('/api/admin/games')).games;
+  if(!state.games.some(game=>game.id===gameId))gameId=state.games[0]?.id??'starter-game';
   state.gameId=gameId;
+  localStorage.setItem('yhm:admin:game',gameId);
   state.draft=await adminRequest('/api/admin/draft?gameId='+encodeURIComponent(gameId));
   state.assets=(await adminRequest('/api/admin/assets')).assets;
   state.pageIndex=0; state.selectedId=null; state.selectedLayerId=null; state.editorMode='scene'; state.previewInteractionId=null; state.previewStates={};
@@ -36,13 +38,13 @@ async function bootEditor(gameId = state.gameId) {
 function renderEditor() {
   root.innerHTML = `
     <div class="admin-app">
-      <header class="admin-top"><a class="admin-logo" href="/">YHM <span>STUDIO</span></a><label class="game-switch-label">Editing<select id="game-switcher">${state.games.map(game=>'<option value="'+escapeHtml(game.id)+'">'+escapeHtml(game.title)+' · '+escapeHtml(game.kind)+'</option>').join('')}</select></label><div class="admin-top-actions"><span id="save-state">All changes saved</span><button id="undo" class="admin-quiet">↶ Undo</button><button id="redo" class="admin-quiet">↷ Redo</button><button id="save" class="admin-primary small">Save draft</button><button id="logout" class="admin-quiet">Sign out</button></div></header>
+      <header class="admin-top"><a class="admin-logo" href="/">YHM <span>STUDIO</span></a><label class="game-switch-label">Editing<select id="game-switcher">${state.games.map(game=>'<option value="'+escapeHtml(game.id)+'">'+escapeHtml(game.title)+' · '+escapeHtml(game.kind)+'</option>').join('')}</select></label><button id="new-game" class="admin-quiet" type="button">+ New game</button><div class="admin-top-actions"><span id="save-state">All changes saved</span><button id="undo" class="admin-quiet">↶ Undo</button><button id="redo" class="admin-quiet">↷ Redo</button><button id="save" class="admin-primary small">Save draft</button><button id="logout" class="admin-quiet">Sign out</button></div></header>
       <div class="admin-workspace">
         <aside class="admin-sidebar">
           <nav class="sidebar-tabs" aria-label="Editor sidebar"><button type="button" class="sidebar-tab active" data-sidebar-tab="settings">Game settings</button><button type="button" class="sidebar-tab" data-sidebar-tab="assets">Asset library</button></nav>
           <div class="sidebar-pane" data-sidebar-pane="settings">
           <p class="admin-kicker">GAME SETTINGS</p><label>Game title<input id="game-title" value="${escapeHtml(state.draft.title)}"></label>
-          <div class="admin-divider"></div><p class="admin-kicker">PAGE</p><label>Page title<input id="page-title" value="${escapeHtml(currentPage().title)}"></label>
+          <div class="admin-divider"></div><div class="section-row"><p class="admin-kicker">PAGES</p><button id="add-page" class="add-button" type="button">+ Add page</button></div><div id="page-list" class="page-list"></div><label>Page title<input id="page-title" value="${escapeHtml(currentPage().title)}"></label>
           <div class="admin-divider"></div><p class="admin-kicker">BACKGROUND IMAGE</p><label class="upload-zone" for="background-file"><span>＋</span><strong>${currentPage().scene.asset?'Replace illustration':'Upload illustration'}</strong><small>PNG, JPG or WebP · max 6 MB</small></label><input id="background-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
           <div class="admin-divider"></div><p class="admin-kicker">COMPLETION MESSAGE</p><label>Heading<input id="completion-heading" value="${escapeHtml(currentPage().completion.heading)}"></label><label>Message<textarea id="completion-message" rows="2">${escapeHtml(currentPage().completion.message)}</textarea></label>
           </div>
@@ -69,9 +71,18 @@ function renderEditor() {
     if(state.dirty && !confirm('Discard unsaved changes and switch games?')){event.target.value=state.gameId;return;}
     try{await bootEditor(event.target.value);}catch(error){alert(error.message);event.target.value=state.gameId;}
   });
+  root.querySelector('#new-game').addEventListener('click',async()=>{
+    if(state.dirty&&!confirm('Discard unsaved changes and create a new game?'))return;
+    const title=prompt('Name your new game:');
+    if(title===null)return;
+    try{const result=await adminRequest('/api/admin/games',{method:'POST',body:JSON.stringify({title})});await bootEditor(result.game.id);}
+    catch(error){alert(error.message);}
+  });
   const bindText=(selector,fn)=>root.querySelector(selector).addEventListener('change',(e)=>{snapshot();fn(e.target.value);});
   bindText('#game-title',(v)=>state.draft.title=v);
   bindText('#page-title',(v)=>currentPage().title=v);
+  refreshPageList();
+  root.querySelector('#add-page').addEventListener('click',addPage);
   bindText('#completion-heading',(v)=>currentPage().completion.heading=v);
   bindText('#completion-message',(v)=>currentPage().completion.message=v);
   root.querySelector('#add-target').addEventListener('click',()=>{snapshot();const id='target-'+crypto.randomUUID();currentPage().targets.push({id,name:'New object',required:true,hitArea:{type:'rectangle',x:Math.max(0,currentPage().scene.width/2-50),y:Math.max(0,currentPage().scene.height/2-50),width:100,height:100}});selectTarget(id);});
@@ -223,9 +234,45 @@ function startCanvas(){
   if(!page.scene.asset)return;
   root.querySelector('#empty-scene').classList.add('hidden');
   state.game=new Phaser.Game({type:Phaser.AUTO,parent:'editor-canvas',backgroundColor:'#27231f',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH,width:page.scene.width,height:page.scene.height},render:{antialias:true},scene:[]});
-  state.scene=new EditorScene({draft:state.draft,onSelect:selectTarget,onChange:()=>{snapshot();refreshTargets();},onSelectLayer:(id)=>{state.selectedLayerId=id;if(id){state.selectedId=null;setRightPanelTab('scene');}refreshLayers();refreshTargets();state.scene?.renderAreas();},onLayerChange:(phase)=>{if(phase==='before')snapshot();else{refreshLayers();refreshTargets();}},onZoomChange:zoom=>{const label=root.querySelector('#zoom-level');if(label)label.textContent=Math.round(zoom*100)+'%';},getTool:()=>state.tool,getSelectedId:()=>state.selectedId,getSelectedLayerId:()=>state.selectedLayerId,getEditMode:()=>state.editorMode,getPreviewStates:()=>state.previewStates,getPreviewInteractionId:()=>state.previewInteractionId==='__base__'?null:state.previewInteractionId});
+  state.scene=new EditorScene({draft:state.draft,onSelect:selectTarget,onChange:()=>{snapshot();refreshTargets();},onSelectLayer:(id)=>{state.selectedLayerId=id;if(id){state.selectedId=null;setRightPanelTab('scene');}refreshLayers();refreshTargets();state.scene?.renderAreas();},onLayerChange:(phase)=>{if(phase==='before')snapshot();else{refreshLayers();refreshTargets();}},onZoomChange:zoom=>{const label=root.querySelector('#zoom-level');if(label)label.textContent=Math.round(zoom*100)+'%';},getTool:()=>state.tool,getSelectedId:()=>state.selectedId,getSelectedLayerId:()=>state.selectedLayerId,getEditMode:()=>state.editorMode,getPreviewStates:()=>state.previewStates,getPreviewInteractionId:()=>state.previewInteractionId==='__base__'?null:state.previewInteractionId,getPageIndex:()=>state.pageIndex});
   state.game.scene.add('EditorScene',state.scene,true);
   state.scene.setPreview(state.previewStates);
+}
+function refreshPageList(){
+  const list=root.querySelector('#page-list');if(!list)return;
+  list.innerHTML=state.draft.pages.map((page,index)=>`<div class="page-choice-row"><button type="button" class="page-choice ${index===state.pageIndex?'active':''}" data-page-index="${index}"><span>${String(index+1).padStart(2,'0')}</span>${escapeHtml(page.title||'Untitled page')}</button><button type="button" class="page-delete" data-delete-page="${index}" aria-label="Delete ${escapeHtml(page.title||'page')}" title="Delete page" ${state.draft.pages.length===1?'disabled':''}>×</button></div>`).join('');
+  list.querySelectorAll('[data-page-index]').forEach(button=>button.addEventListener('click',()=>switchPage(Number(button.dataset.pageIndex))));
+  list.querySelectorAll('[data-delete-page]').forEach(button=>button.addEventListener('click',()=>deletePage(Number(button.dataset.deletePage))));
+}
+function switchPage(index){
+  if(index===state.pageIndex||!state.draft.pages[index])return;
+  state.pageIndex=index;state.selectedId=null;state.selectedLayerId=null;state.previewInteractionId=null;state.previewStates={};
+  renderEditor();startCanvas();
+}
+function addPage(){
+  snapshot();const source=currentPage();const pageId='page-'+crypto.randomUUID().replaceAll('-','').slice(0,16);
+  const page={id:pageId,title:'Page '+(state.draft.pages.length+1),scene:{mode:'single-image',asset:'',width:source.scene.width||720,height:source.scene.height||960,layers:[]},targets:[],completion:{...clone(source.completion),action:{type:'complete_game'}}};
+  source.completion.action={type:'next_page',targetPageId:pageId};
+  state.draft.pages.push(page);state.pageIndex=state.draft.pages.length-1;state.selectedId=null;state.selectedLayerId=null;state.previewInteractionId=null;state.previewStates={};
+  renderEditor();startCanvas();
+}
+function deletePage(index){
+  const pages=state.draft.pages;const removed=pages[index];if(!removed||pages.length<2)return;
+  if(!confirm('Delete “'+removed.title+'” and its scene objects? This cannot be undone after leaving the editor.'))return;
+  snapshot();
+  const nextPage=pages[index+1];const successor=nextPage??pages[index-1];
+  pages.splice(index,1);
+  for(const page of pages){
+    const action=page.completion?.action;
+    if(action&&['next_page','go_to_page'].includes(action.type)&&action.targetPageId===removed.id){
+      page.completion.action=nextPage?{type:'next_page',targetPageId:nextPage.id}:{type:'complete_game'};
+    }
+  }
+  if(state.draft.startPageId===removed.id)state.draft.startPageId=successor.id;
+  if(state.pageIndex===index)state.pageIndex=Math.min(index,pages.length-1);
+  else if(state.pageIndex>index)state.pageIndex--;
+  state.selectedId=null;state.selectedLayerId=null;state.previewInteractionId=null;state.previewStates={};
+  renderEditor();startCanvas();
 }
 function refreshTargets(){
   refreshPreviewControls();

@@ -2,20 +2,21 @@ import Phaser from 'phaser';
 import { createInteractionState, isObjectVisible } from '@yhm/shared';
 
 export class EditorScene extends Phaser.Scene {
-  constructor({ draft, onSelect, onChange, onSelectLayer=()=>{}, onLayerChange=()=>{}, onZoomChange=()=>{}, getTool, getSelectedId, getSelectedLayerId=()=>null, getEditMode=()=> 'scene', getPreviewStates=()=>({}), getPreviewInteractionId=()=>null }) {
+  constructor({ draft, onSelect, onChange, onSelectLayer=()=>{}, onLayerChange=()=>{}, onZoomChange=()=>{}, getTool, getSelectedId, getSelectedLayerId=()=>null, getEditMode=()=> 'scene', getPreviewStates=()=>({}), getPreviewInteractionId=()=>null, getPageIndex=()=>0 }) {
     super('EditorScene');
-    Object.assign(this,{draft,onSelect,onChange,onSelectLayer,onLayerChange,onZoomChange,getTool,getSelectedId,getSelectedLayerId,getEditMode,getPreviewStates,getPreviewInteractionId});
+    Object.assign(this,{draft,onSelect,onChange,onSelectLayer,onLayerChange,onZoomChange,getTool,getSelectedId,getSelectedLayerId,getEditMode,getPreviewStates,getPreviewInteractionId,getPageIndex});
     this.layerObjects=new Map();this.drag=null;this.graphics=null;this.vertices=[];
-    this.interactionStates=createInteractionState((draft.pages[0].targets??[]).filter(t=>t.interaction).map(t=>t.interaction));
+    this.interactionStates=createInteractionState((this.page.targets??[]).filter(t=>t.interaction).map(t=>t.interaction));
   }
+  get page(){return this.draft.pages[this.getPageIndex?.()??0];}
   preload(){
-    const scene=this.draft.pages[0].scene;
+    const scene=this.page.scene;
     if(scene.asset)this.load.image('editor-background',scene.asset);
     (scene.layers??[]).forEach(layer=>{if(layer.asset){const key=layerTextureKey(layer.id);if(layer.animation)this.load.spritesheet(key,layer.asset,{frameWidth:layer.animation.frameWidth,frameHeight:layer.animation.frameHeight});else this.load.image(key,layer.asset);}});
   }
   create(){
     this.graphics=this.add.graphics().setDepth(100000);
-    const scene=this.draft.pages[0].scene;
+    const scene=this.page.scene;
     if(this.textures.exists('editor-background'))this.add.image(0,0,'editor-background').setOrigin(0).setDisplaySize(scene.width,scene.height).setDepth(0);
     this.syncLayers();
     this.applyPreview();
@@ -30,11 +31,11 @@ export class EditorScene extends Phaser.Scene {
   setPreview(states){this.previewStates=states??{};this.applyPreview(true);this.renderAreas();}
   syncLayers(){
     const token=this.layerSyncToken=(this.layerSyncToken??0)+1;
-    const layers=this.draft.pages[0].scene.layers??[],ids=new Set(layers.map(layer=>layer.id));
+    const layers=this.page.scene.layers??[],ids=new Set(layers.map(layer=>layer.id));
     for(const [id,object] of this.layerObjects)if(!ids.has(id)){object.destroy();this.layerObjects.delete(id);}
     const addAvailable=()=>{
       if(token!==this.layerSyncToken)return;
-      const currentLayers=this.draft.pages[0].scene.layers??[];
+      const currentLayers=this.page.scene.layers??[];
       currentLayers.forEach((layer,index)=>{
         if(!layer.asset||this.layerObjects.has(layer.id))return;
         const texture=layerTextureKey(layer.id);if(!this.textures.exists(texture))return;
@@ -68,18 +69,18 @@ export class EditorScene extends Phaser.Scene {
   resetCamera(){if(!this.cameras?.main)return;this.cameras.main.setZoom(1).setScroll(0,0);this.onZoomChange(1);}
   applyPreview(animate=false){
     const states={...this.interactionStates,...this.getPreviewStates(),...(this.previewStates??{})};
-    for(const target of this.draft.pages[0].targets??[])if(target.interaction&&states[target.interaction.id]===undefined)states[target.interaction.id]=target.interaction.initialState??target.interaction.states?.[0]?.id;
+    for(const target of this.page.targets??[])if(target.interaction&&states[target.interaction.id]===undefined)states[target.interaction.id]=target.interaction.initialState??target.interaction.states?.[0]?.id;
     const stateChanged=Object.entries(states).some(([id,value])=>this.previewStateSnapshot?.[id]!==value);
     this.previewStateSnapshot=states;
-    for(const layer of this.draft.pages[0].scene.layers??[]){const object=this.layerObjects.get(layer.id);if(!object)continue;let transform={};for(const [interactionId,stateId] of Object.entries(states))Object.assign(transform,layer.stateOverrides?.[interactionId]?.[stateId]??{});const x=transform.x??layer.x??0,y=transform.y??layer.y??0,sx=transform.scaleX??layer.scaleX??1,sy=transform.scaleY??layer.scaleY??1,rotation=transform.rotation??layer.rotation??0;if(animate&&stateChanged){this.tweens.killTweensOf(object);this.tweens.add({targets:object,x,y,scaleX:sx,scaleY:sy,angle:rotation*180/Math.PI,duration:transform.duration??layer.duration??420,ease:transform.ease??'Cubic.easeInOut'});}else object.setPosition(x,y).setScale(sx,sy).setRotation(rotation);object.setVisible((transform.visible??layer.visible)!==false);}
+    for(const layer of this.page.scene.layers??[]){const object=this.layerObjects.get(layer.id);if(!object)continue;let transform={};for(const [interactionId,stateId] of Object.entries(states))Object.assign(transform,layer.stateOverrides?.[interactionId]?.[stateId]??{});const x=transform.x??layer.x??0,y=transform.y??layer.y??0,sx=transform.scaleX??layer.scaleX??1,sy=transform.scaleY??layer.scaleY??1,rotation=transform.rotation??layer.rotation??0;if(animate&&stateChanged){this.tweens.killTweensOf(object);this.tweens.add({targets:object,x,y,scaleX:sx,scaleY:sy,angle:rotation*180/Math.PI,duration:transform.duration??layer.duration??420,ease:transform.ease??'Cubic.easeInOut'});}else object.setPosition(x,y).setScale(sx,sy).setRotation(rotation);object.setVisible((transform.visible??layer.visible)!==false);}
   }
   pointerDown(pointer){
     const point={x:pointer.worldX,y:pointer.worldY},tool=this.getTool();
     if(tool==='polygon'){this.vertices.push(point);this.renderAreas();return;}
     if(tool!=='select'){this.drag={start:point,current:point,tool};return;}
-    const layers=this.draft.pages[0].scene.layers??[];
+    const layers=this.page.scene.layers??[];
     const selectTargetAtPoint=()=>{
-      const selected=this.draft.pages[0].targets.find(t=>t.id===this.getSelectedId());
+      const selected=this.page.targets.find(t=>t.id===this.getSelectedId());
       if(selected){
         const vertex=selected.hitArea.type==='polygon'?nearVertex(selected.hitArea,point):null;
         const handle=resizeHandle(selected.hitArea,point);
@@ -87,7 +88,7 @@ export class EditorScene extends Phaser.Scene {
         if(handle){this.drag={kind:'target',mode:'resize',handle,start:point,current:point,targetId:selected.id,original:structuredClone(selected.hitArea)};return true;}
         if(hit(selected.hitArea,point)){this.drag={kind:'target',mode:'move',start:point,current:point,targetId:selected.id,original:structuredClone(selected.hitArea)};return true;}
       }
-      const target=this.draft.pages[0].targets.filter(t=>hit(t.hitArea,point)).sort((a,b)=>distanceToAreaCenter(a.hitArea,point)-distanceToAreaCenter(b.hitArea,point))[0];
+      const target=this.page.targets.filter(t=>hit(t.hitArea,point)).sort((a,b)=>distanceToAreaCenter(a.hitArea,point)-distanceToAreaCenter(b.hitArea,point))[0];
       if(!target)return false;
       this.onSelect(target.id);this.drag={kind:'target',mode:'move',start:point,current:point,targetId:target.id,original:structuredClone(target.hitArea)};return true;
     };
@@ -119,7 +120,7 @@ export class EditorScene extends Phaser.Scene {
       this.renderAreas();return;
     }
     if(this.drag.kind==='layer'){
-      const layer=this.draft.pages[0].scene.layers.find(l=>l.id===this.drag.layerId),object=this.layerObjects.get(this.drag.layerId);
+      const layer=this.page.scene.layers.find(l=>l.id===this.drag.layerId),object=this.layerObjects.get(this.drag.layerId);
       if(!layer||!object)return;
       if(this.drag.mode==='move')object.setPosition(this.drag.original.x+dx,this.drag.original.y+dy);
       else resizeLayerObject(object,this.drag.original,this.drag.handle,this.drag.current);
@@ -131,37 +132,37 @@ export class EditorScene extends Phaser.Scene {
     const drag=this.drag;this.drag=null;const end={x:pointer.worldX,y:pointer.worldY};
     const dx=end.x-drag.start.x,dy=end.y-drag.start.y;
     if(drag.kind==='target'){
-      const target=this.draft.pages[0].targets.find(t=>t.id===drag.targetId);
+      const target=this.page.targets.find(t=>t.id===drag.targetId);
       if(target){this.onChange();if(drag.mode==='move')target.hitArea=moveArea(drag.original,dx,dy);else if(drag.mode==='vertex'){const points=[...drag.original.points];points[drag.vertex]={x:end.x,y:end.y};target.hitArea={...drag.original,points};}else target.hitArea=resizeAreaFromHandle(drag.original,drag.handle,end);}
     }else if(drag.kind==='layer'){
-      const layer=this.draft.pages[0].scene.layers.find(l=>l.id===drag.layerId),object=this.layerObjects.get(drag.layerId);
+      const layer=this.page.scene.layers.find(l=>l.id===drag.layerId),object=this.layerObjects.get(drag.layerId);
       if(layer&&object){this.onLayerChange('before',layer);const interactionId=this.getPreviewInteractionId();const activeState=interactionId?this.previewStates[interactionId]:null;let target=layer;if(interactionId&&activeState){layer.stateOverrides??={};layer.stateOverrides[interactionId]??={};layer.stateOverrides[interactionId][activeState]??={};target=layer.stateOverrides[interactionId][activeState];}if(drag.mode==='move'){target.x=drag.original.x+dx;target.y=drag.original.y+dy;}else{const sx=object.scaleX,sy=object.scaleY;target.x=object.x;target.y=object.y;target.scaleX=sx;target.scaleY=sy;}this.onLayerChange('after',layer);}
     }else if(drag.kind==='pan'){
       this.renderAreas();return;
     }else{
       const x=Math.min(drag.start.x,end.x),y=Math.min(drag.start.y,end.y),w=Math.abs(dx),h=Math.abs(dy);
-      if(w>=8&&h>=8){const hitArea=drag.tool==='ellipse'?{type:'ellipse',x:(drag.start.x+end.x)/2,y:(drag.start.y+end.y)/2,radiusX:w/2,radiusY:h/2}:{type:'rectangle',x,y,width:w,height:h};this.onChange();const id='target-'+crypto.randomUUID();this.draft.pages[0].targets.push({id,name:'New object',required:true,hitArea});this.onSelect(id);}
+      if(w>=8&&h>=8){const hitArea=drag.tool==='ellipse'?{type:'ellipse',x:(drag.start.x+end.x)/2,y:(drag.start.y+end.y)/2,radiusX:w/2,radiusY:h/2}:{type:'rectangle',x,y,width:w,height:h};this.onChange();const id='target-'+crypto.randomUUID();this.page.targets.push({id,name:'New object',required:true,hitArea});this.onSelect(id);}
     }
     this.renderAreas();
   }
   finishPolygon(){
     if(this.vertices.length<3)return false;
     this.onChange();const id='target-'+crypto.randomUUID();
-    this.draft.pages[0].targets.push({id,name:'New object',required:true,hitArea:{type:'polygon',points:this.vertices}});
+    this.page.targets.push({id,name:'New object',required:true,hitArea:{type:'polygon',points:this.vertices}});
     this.vertices=[];this.onSelect(id);this.renderAreas();return true;
   }
   focusTarget(id){
-    const target=this.draft.pages[0].targets.find(t=>t.id===id);if(!target)return;
+    const target=this.page.targets.find(t=>t.id===id);if(!target)return;
     const b=areaBounds(target.hitArea),w=Math.max(1,b.right-b.left),h=Math.max(1,b.bottom-b.top);
     this.cameras.main.setZoom(Phaser.Math.Clamp(Math.min(this.scale.width/(w*3),this.scale.height/(h*3)),.7,2.2));
     this.cameras.main.centerOn((b.left+b.right)/2,(b.top+b.bottom)/2);this.renderAreas();
   }
   renderAreas(){
     if(!this.graphics)return;const g=this.graphics;g.clear();
-    const selectedLayer=this.draft.pages[0].scene.layers.find(l=>l.id===this.getSelectedLayerId());
+    const selectedLayer=this.page.scene.layers.find(l=>l.id===this.getSelectedLayerId());
     if(selectedLayer){const obj=this.layerObjects.get(selectedLayer.id);if(obj&&selectedLayer.visible!==false){const b=obj.getBounds();drawSelectionBox(g,b,0x72b7ff);}}
     const hiddenMode=this.getEditMode()==='hidden';
-    for(const target of this.draft.pages[0].targets){
+    for(const target of this.page.targets){
       const selected=target.id===this.getSelectedId();
       const visible=hiddenMode||isObjectVisible(target,{states:this.previewStateSnapshot??this.interactionStates,foundObjectIds:[]});
       g.lineStyle(selected?1.5:hiddenMode?1.1:0.75,selected?0xffd166:0x38b99a,selected?1:visible?1:.25);

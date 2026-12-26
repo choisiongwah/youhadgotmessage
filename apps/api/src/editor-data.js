@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 const initialDraft = {
   id: 'starter-game', title: 'My Hidden Object Game', startPageId: 'page-1',
   pages: [{ id: 'page-1', title: 'First page', scene: { mode: 'single-image', asset: '', width: 720, height: 960 }, targets: [],
@@ -6,13 +8,13 @@ const initialDraft = {
 
 export function createEditorRepository(db) {
   const get = db.prepare('SELECT id, title, config_json, updated_at FROM editor_drafts WHERE id = ?');
+  const getAll = db.prepare('SELECT id, title FROM editor_drafts ORDER BY updated_at DESC, id');
   const save = db.prepare(`INSERT INTO editor_drafts (id, title, config_json, updated_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)
     ON CONFLICT(id) DO UPDATE SET title=excluded.title, config_json=excluded.config_json, updated_at=CURRENT_TIMESTAMP`);
   if (!get.get(initialDraft.id)) save.run(initialDraft.id, initialDraft.title, JSON.stringify(initialDraft));
   return {
     listGames() {
-      const starter = get.get(initialDraft.id);
-      return [{ id: 'starter-game', title: starter?.title ?? initialDraft.title, kind: 'Draft', status: 'Unpublished' }];
+      return getAll.all().map(game => ({ id: game.id, title: game.title, kind: 'Draft', status: 'Unpublished' }));
     },
     getDraft(id = 'starter-game') {
       const row = get.get(id);
@@ -22,13 +24,27 @@ export function createEditorRepository(db) {
       save.run(config.id, config.title, JSON.stringify(config));
       return this.getDraft(config.id);
     },
+    createGame(title) {
+      const cleanTitle = String(title ?? '').trim();
+      if (!cleanTitle || cleanTitle.length > 100) throw new Error('Game title must be between 1 and 100 characters.');
+      const slug = cleanTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'game';
+      let id;
+      do { id = 'game-' + slug + '-' + randomUUID().replaceAll('-', '').slice(0, 12); } while (get.get(id));
+      const draft = structuredClone(initialDraft);
+      draft.id = id;
+      draft.title = cleanTitle;
+      draft.startPageId = 'page-1';
+      draft.pages[0].title = 'Page 1';
+      save.run(id, cleanTitle, JSON.stringify(draft));
+      return this.getDraft(id);
+    },
   };
 }
 
 export function validateEditorDraft(config) {
   const errors = [];
   if (!config || typeof config !== 'object' || Array.isArray(config)) return ['Draft must be an object.'];
-  if (config.id !== 'starter-game') errors.push('Game ID is invalid.');
+  if (typeof config.id !== 'string' || !/^[a-z0-9][a-z0-9-]{1,62}$/.test(config.id)) errors.push('Game ID is invalid.');
   if (typeof config.title !== 'string' || !config.title.trim()) errors.push('Game title is required.');
   if (!Array.isArray(config.pages) || config.pages.length === 0) errors.push('At least one page is required.');
   const pageIds = new Set();

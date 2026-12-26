@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 export function createPlayerDataRepository(db) {
   const getGame = db.prepare('SELECT id, title, start_page_id FROM games WHERE id = ? AND published_at IS NOT NULL');
+  const firstPublishedGame = db.prepare('SELECT id FROM games WHERE published_at IS NOT NULL ORDER BY published_at DESC, created_at DESC LIMIT 1');
   const getPages = db.prepare('SELECT page_json FROM game_pages WHERE game_id = ? ORDER BY display_order');
   const getSession = db.prepare('SELECT id, game_id, current_page_id, created_at, updated_at FROM player_sessions WHERE id = ?');
   const getProgress = db.prepare('SELECT page_id, found_target_ids, completed_at FROM page_progress WHERE session_id = ?');
@@ -20,6 +21,10 @@ export function createPlayerDataRepository(db) {
       const game = getGame.get(gameId);
       if (!game) return null;
       return { ...game, pages: getPages.all(gameId).map((row) => JSON.parse(row.page_json)) };
+    },
+    getDefaultGameId(preferredId = '') {
+      if (preferredId) return getGame.get(preferredId)?.id ?? null;
+      return firstPublishedGame.get()?.id ?? null;
     },
     createSession(gameId) {
       const game = getGame.get(gameId);
