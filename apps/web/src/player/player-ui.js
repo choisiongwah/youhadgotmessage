@@ -140,6 +140,8 @@ export function renderPlayerShell(root, game, options = {}) {
         });
       } else if (event.type === 'blocked') status.textContent = event.message;
       else if (event.type === 'changed') { status.textContent = event.target.name + ' changed.'; options.onInteractionState?.({ ...sceneInstance.interactionStates }); }
+      else if (event.type === 'erase-complete') { status.textContent = event.layer.name + ' cleared.'; options.onInteractionState?.({ ...sceneInstance.interactionStates }); }
+      else if (event.type === 'drag-moved') options.onInteractionState?.({ ...sceneInstance.interactionStates });
       else if (event.type === 'password-success') { status.textContent = 'Unlocked!'; dialog.classList.add('hidden'); options.onInteractionState?.({ ...sceneInstance.interactionStates }); }
     },
   };

@@ -57,6 +57,15 @@ export function validateEditorDraft(config) {
     for (const layer of page.scene?.layers ?? []) {
       if (!layer.id || !layer.asset) errors.push('Each scene layer needs an ID and asset.');
       if (layer.draggable !== undefined && typeof layer.draggable !== 'boolean') errors.push('Scene object draggable must be true or false.');
+      if (layer.restoreAfterFailedDrop !== undefined && typeof layer.restoreAfterFailedDrop !== 'boolean') errors.push('Restore after failed drop must be true or false.');
+      if (layer.erasable !== undefined && layer.erasable !== false) {
+        if (!layer.erasable || typeof layer.erasable !== 'object' || Array.isArray(layer.erasable)) errors.push('Erasable scene object settings must be an object.');
+        else {
+          if (layer.animation) errors.push('Animated scene objects cannot be erasable.');
+          if (layer.erasable.brushSize !== undefined && (!Number.isFinite(layer.erasable.brushSize) || layer.erasable.brushSize < 4 || layer.erasable.brushSize > 256)) errors.push('Eraser brush size must be between 4 and 256.');
+          if (layer.erasable.completion !== undefined && (!Number.isFinite(layer.erasable.completion) || layer.erasable.completion < 0.5 || layer.erasable.completion > 1)) errors.push('Erasable completion must be between 0.5 and 1.');
+        }
+      }
       if (!Number.isFinite(layer.x ?? 0) || !Number.isFinite(layer.y ?? 0) || !Number.isFinite(layer.depth ?? 0)) errors.push('Scene layer position and depth must be numeric.');
       if (layer.animation && (!(layer.animation.frameWidth > 0) || !(layer.animation.frameHeight > 0) || !(layer.animation.frameRate > 0) || !Number.isInteger(layer.animation.frameCount) || layer.animation.frameCount < 1)) errors.push('Spritesheet layers need positive frame dimensions and frame rate, and a positive whole frame count.');
       if (layer.animation?.loop !== undefined && typeof layer.animation.loop !== 'boolean') errors.push('Spritesheet loop must be true or false.');
