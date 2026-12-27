@@ -7,22 +7,20 @@ export function renderPlayerShell(root, game, options = {}) {
         <div class="brand-copy"><span class="eyebrow">A hidden-object adventure</span><h1>${escapeHtml(game.title)}</h1></div>
         <span class="level-pill">PAGE ${String((game.pages ?? []).findIndex(item => item.id === game.page.id) + 1 || 1).padStart(2, '0')}</span>
       </header>
-      <section class="intro"><p class="eyebrow">Look closely</p><h2>Find the little things</h2><p>Find all ${requiredTargets.length} hidden objects on this page.</p></section>
       <section class="target-panel" aria-label="Objects to find">
         <div class="target-heading"><strong>Find these</strong><span id="progress-label">0 of ${requiredTargets.length} found</span><button id="toggle-target-list" class="target-list-toggle" type="button" aria-expanded="true" aria-controls="target-list" aria-label="Collapse object list"><span aria-hidden="true">⌃</span></button></div>
         <div id="target-list" class="target-list"></div>
       </section>
+      <div class="scene-tools"><span id="scene-status" class="scene-status" role="status" aria-live="polite">Tap an object when you spot it.</span>
+        <div class="player-actions"><div class="zoom-tools"><button id="zoom-out" aria-label="Zoom out">−</button><button id="reset-view" aria-label="Reset view">Fit</button><button id="zoom-in" aria-label="Zoom in">+</button></div><button id="replay-button" class="replay-button" type="button">↻ Replay</button></div>
+      </div>
       <section class="scene-section" aria-label="Hidden object scene">
         <div class="scene-frame"><div id="game-canvas"></div>
           <div id="completion" class="completion hidden" role="dialog" aria-modal="true" aria-labelledby="completion-title">
             <div class="completion-card"><span class="completion-sparkle">✦</span><p class="eyebrow">Page complete</p><h2 id="completion-title">${escapeHtml(game.page.completion.heading)}</h2><p>${escapeHtml(game.page.completion.message)}</p><button id="next-button" class="primary-button">${escapeHtml(game.page.completion.buttonLabel)}</button></div>
           </div>
         </div>
-        <div class="scene-tools"><span id="scene-status" class="scene-status" role="status" aria-live="polite">Tap an object when you spot it.</span>
-          <div class="player-actions"><div class="zoom-tools"><button id="zoom-out" aria-label="Zoom out">−</button><button id="reset-view" aria-label="Reset view">Fit</button><button id="zoom-in" aria-label="Zoom in">+</button></div><button id="replay-button" class="replay-button" type="button">↻ Replay</button></div>
-        </div>
       </section>
-      <footer class="player-footer"><span>Take your time. There is no timer.</span><span>Made for curious eyes</span></footer>
       <div id="interaction-dialog" class="interaction-dialog hidden" role="dialog" aria-modal="true"><div class="interaction-card"><button id="interaction-close" class="interaction-close" aria-label="Close">×</button><div id="interaction-content"></div></div></div>
       <div id="finish-screen" class="finish-screen hidden" role="dialog" aria-modal="true"><div class="finish-card"><span class="completion-sparkle">✦</span><p class="eyebrow">Adventure complete</p><h2>You found everything!</h2><p>Every little detail has been discovered. Well done.</p><button id="play-again" class="primary-button">Play again</button></div></div>
     </div>`;
