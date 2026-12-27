@@ -2,9 +2,9 @@ import Phaser from 'phaser';
 import { createInteractionState, isObjectVisible } from '@yhm/shared';
 
 export class EditorScene extends Phaser.Scene {
-  constructor({ draft, onSelect, onChange, onSelectLayer=()=>{}, onLayerChange=()=>{}, onZoomChange=()=>{}, getTool, getSelectedId, getSelectedLayerId=()=>null, getEditMode=()=> 'scene', getPreviewStates=()=>({}), getPreviewInteractionId=()=>null, getPageIndex=()=>0 }) {
+  constructor({ draft, onSelect, onChange, onSelectLayer=()=>{}, onLayerChange=()=>{}, onZoomChange=()=>{}, getTool, getSelectedId, getSelectedLayerId=()=>null, getEditMode=()=> 'scene', getPreviewStates=()=>({}), getPreviewInteractionId=()=>null, getSyncStateTransform=()=>true, getPageIndex=()=>0 }) {
     super('EditorScene');
-    Object.assign(this,{draft,onSelect,onChange,onSelectLayer,onLayerChange,onZoomChange,getTool,getSelectedId,getSelectedLayerId,getEditMode,getPreviewStates,getPreviewInteractionId,getPageIndex});
+    Object.assign(this,{draft,onSelect,onChange,onSelectLayer,onLayerChange,onZoomChange,getTool,getSelectedId,getSelectedLayerId,getEditMode,getPreviewStates,getPreviewInteractionId,getSyncStateTransform,getPageIndex});
     this.layerObjects=new Map();this.drag=null;this.graphics=null;this.vertices=[];
     this.interactionStates=createInteractionState((this.page.targets??[]).flatMap(target=>target.interaction?[target.interaction]:target.dropTarget?[{id:target.id,initialState:target.dropTarget.initialState??'waiting',states:[{id:target.dropTarget.initialState??'waiting'},{id:target.dropTarget.successState??'placed'}]}]:[]));
   }
