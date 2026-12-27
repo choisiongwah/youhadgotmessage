@@ -138,6 +138,19 @@ button { font: inherit; }
 
 .asset-item{flex-wrap:wrap}
 .asset-item .asset-delete{border-color:#805147;color:#f0b3a7;background:#3b2925}
+
+.target-heading{margin-bottom:10px}
+.target-list-toggle{display:grid;place-items:center;width:30px;height:30px;flex:0 0 30px;margin-left:2px;border:1px solid #e1d5c3;border-radius:50%;color:#756b5b;background:#fffdf8;cursor:pointer;font-size:1rem;line-height:1}
+.target-panel.is-collapsed .target-heading{margin-bottom:0}
+.target-panel.is-collapsed .target-list{display:none}
+.target-list{align-items:center;gap:9px}
+.target-chip{display:grid;place-items:center;width:58px;height:58px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;transition:transform .18s}
+.target-chip:hover{transform:scale(1.06)}
+.target-thumb{width:56px;height:56px;flex:0 0 56px;border:1px solid #e1d5c3;border-radius:50%;background-color:transparent;object-fit:contain}
+.target-chip.found{border:0;background:transparent;text-decoration:none}
+.target-chip.found .target-thumb{border-color:#8eaf91;filter:saturate(.65);opacity:.72}
+.player.target-list-collapsed .scene-frame{height:82dvh;transition:height .22s ease}
+.player:not(.target-list-collapsed) .scene-frame{transition:height .22s ease}
 .asset-item .asset-delete:hover{background:#59362f}
 .target-row .asset-delete{padding:4px 7px;border:1px solid #805147;border-radius:6px;color:#f0b3a7;background:#3b2925;font-size:.63rem;cursor:pointer}
 

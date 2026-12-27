@@ -9,7 +9,7 @@ export function renderPlayerShell(root, game, options = {}) {
       </header>
       <section class="intro"><p class="eyebrow">Look closely</p><h2>Find the little things</h2><p>Find all ${requiredTargets.length} hidden objects on this page.</p></section>
       <section class="target-panel" aria-label="Objects to find">
-        <div class="target-heading"><strong>Find these</strong><span id="progress-label">0 of ${requiredTargets.length} found</span></div>
+        <div class="target-heading"><strong>Find these</strong><span id="progress-label">0 of ${requiredTargets.length} found</span><button id="toggle-target-list" class="target-list-toggle" type="button" aria-expanded="true" aria-controls="target-list" aria-label="Collapse object list"><span aria-hidden="true">⌃</span></button></div>
         <div id="target-list" class="target-list"></div>
       </section>
       <section class="scene-section" aria-label="Hidden object scene">
@@ -47,7 +47,7 @@ export function renderPlayerShell(root, game, options = {}) {
     const thumbnail = layer?.asset
       ? '<img class="target-thumb" src="' + escapeHtml(layer.asset) + '" alt="">'
       : '<span class="target-thumb" style="' + (pageScene.asset ? 'background-image:url(' + escapeHtml(pageScene.asset) + ');background-size:' + (pageScene.width * scale) + 'px ' + (pageScene.height * scale) + 'px;background-position:' + (22 - bounds.centerX * scale) + 'px ' + (22 - bounds.centerY * scale) + 'px' : '') + '" aria-hidden="true"></span>';
-    return '<div class="target-chip" data-target="' + escapeHtml(target.id) + '">' + thumbnail + '<span>' + escapeHtml(target.name) + '</span></div>';
+    return '<div class="target-chip" data-target="' + escapeHtml(target.id) + '" data-name="' + escapeHtml(target.name) + '" role="img" aria-label="' + escapeHtml(target.name) + ' to find">' + thumbnail + '</div>';
   }).join('');
 
   function updateProgress() {
@@ -55,9 +55,19 @@ export function renderPlayerShell(root, game, options = {}) {
     for (const chip of list.querySelectorAll('.target-chip')) {
       const isFound = found.has(chip.dataset.target);
       chip.classList.toggle('found', isFound);
-      chip.setAttribute('aria-label', chip.querySelector('span:last-child').textContent + (isFound ? ' found' : ' to find'));
+      chip.setAttribute('aria-label', chip.dataset.name + (isFound ? ' found' : ' to find'));
     }
   }
+
+  const targetPanel=root.querySelector('.target-panel'),toggleTargetList=root.querySelector('#toggle-target-list');
+  toggleTargetList.addEventListener('click',()=>{
+    const collapsed=targetPanel.classList.toggle('is-collapsed');
+    toggleTargetList.setAttribute('aria-expanded',String(!collapsed));
+    toggleTargetList.setAttribute('aria-label',collapsed?'Expand object list':'Collapse object list');
+    toggleTargetList.querySelector('span').textContent=collapsed?'⌄':'⌃';
+    list.setAttribute('aria-hidden',String(collapsed));
+    root.querySelector('.player').classList.toggle('target-list-collapsed',collapsed);
+  });
 
   updateProgress();
   if (found.size === requiredTargets.length) {
